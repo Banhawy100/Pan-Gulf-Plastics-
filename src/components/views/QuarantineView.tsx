@@ -82,9 +82,21 @@ export function QuarantineView({
     [allQuarantineCards]
   );
 
-  // Only pallets confirmed by Quality are added to the Quarantine Area inventory
+  // Only pallets confirmed by Quality remain in the Quarantine Area log;
+  // remove pallets once Quality chooses Rework or sends to Scrap and Production confirms pickup
   const receivedCards = useMemo(
-    () => allQuarantineCards.filter((c) => Boolean(c.quarantineReceived)),
+    () =>
+      allQuarantineCards.filter((c) => {
+        if (!c.quarantineReceived) return false;
+        if (c.quarantineDisposition === 'REWORK') return false;
+        if (
+          c.quarantineDisposition === 'SCRAP_SENT' &&
+          Boolean(c.scrapReceivedByProduction)
+        ) {
+          return false;
+        }
+        return true;
+      }),
     [allQuarantineCards]
   );
 
