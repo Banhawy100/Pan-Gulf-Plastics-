@@ -1003,14 +1003,12 @@ export default function App() {
             onClick={() => navigateTo('dashboard')}
             className="flex items-center gap-3 text-start cursor-pointer"
           >
-            <div className="sidebar-logo-wrap shrink-0">
-              <img
-                src="/assets/aistudio/PG_Logo_dfda6cac.png"
-                alt="Pan Gulf Plastics S.A.E"
-                referrerPolicy="no-referrer"
-                className="h-10 w-10 shrink-0 object-contain"
-              />
-            </div>
+            <img
+              src="/icons/icon-192x192.png"
+              alt="Pan Gulf Plastics S.A.E"
+              referrerPolicy="no-referrer"
+              className="h-10 w-10 shrink-0 rounded-xl object-contain"
+            />
             <div className="min-w-0">
               <p className="font-display text-sm font-extrabold leading-tight text-slate-900 whitespace-nowrap">
                 Pan Gulf Plastics
