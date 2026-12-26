@@ -57,9 +57,7 @@ export function ProductionView({
   const [palletQty, setPalletQty] = useState('');
   const [operator, setOperator] = useState('');
   const [orderFilterQuery, setOrderFilterQuery] = useState('');
-  const [orderStatusFilter, setOrderStatusFilter] = useState<
-    'ALL' | 'WAREHOUSE_APPROVED' | 'IN_PRODUCTION'
-  >('ALL');
+  const [orderDateFilter, setOrderDateFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [cardStatusFilter, setCardStatusFilter] = useState<
     'ALL' | ProductCard['qcStatus']
@@ -67,6 +65,8 @@ export function ProductionView({
   const [cardShiftFilter, setCardShiftFilter] = useState<'ALL' | ShiftCode>(
     'ALL'
   );
+  const [cardDateFilter, setCardDateFilter] = useState('');
+  const [cardProductFilter, setCardProductFilter] = useState('ALL');
   const [submitting, setSubmitting] = useState(false);
 
   const approvedOrders = useMemo(
@@ -77,10 +77,18 @@ export function ProductionView({
     [orders]
   );
 
+  const uniqueCardProducts = useMemo(
+    () =>
+      Array.from(
+        new Set(cards.map((c) => c.productName.trim()).filter(Boolean))
+      ),
+    [cards]
+  );
+
   const filteredApprovedOrders = useMemo(() => {
     const q = orderFilterQuery.trim().toLowerCase();
     return approvedOrders.filter((o) => {
-      if (orderStatusFilter !== 'ALL' && o.status !== orderStatusFilter) {
+      if (orderDateFilter && o.orderDate !== orderDateFilter) {
         return false;
       }
       if (!q) return true;
@@ -94,7 +102,7 @@ export function ProductionView({
         o.orderDate,
       ].some((f) => f.toLowerCase().includes(q));
     });
-  }, [approvedOrders, orderFilterQuery, orderStatusFilter]);
+  }, [approvedOrders, orderFilterQuery, orderDateFilter]);
 
   const selectedOrder =
     filteredApprovedOrders.find((o) => o.id === selectedOrderId) ||
@@ -309,6 +317,15 @@ export function ProductionView({
       if (cardShiftFilter !== 'ALL' && c.shift !== cardShiftFilter) {
         return false;
       }
+      if (cardDateFilter && c.productionDate !== cardDateFilter) {
+        return false;
+      }
+      if (
+        cardProductFilter !== 'ALL' &&
+        c.productName.trim() !== cardProductFilter
+      ) {
+        return false;
+      }
       if (!q) return true;
       return [
         c.barcode,
@@ -320,7 +337,14 @@ export function ProductionView({
         c.productionDate,
       ].some((f) => f.toLowerCase().includes(q));
     });
-  }, [cards, searchQuery, cardStatusFilter, cardShiftFilter]);
+  }, [
+    cards,
+    searchQuery,
+    cardStatusFilter,
+    cardShiftFilter,
+    cardDateFilter,
+    cardProductFilter,
+  ]);
 
   return (
     <div className="space-y-6 animate-surface-enter">
@@ -430,12 +454,12 @@ export function ProductionView({
                         )}
                       </p>
                     </div>
-                    {(orderFilterQuery || orderStatusFilter !== 'ALL') && (
+                    {(orderFilterQuery || orderDateFilter) && (
                       <button
                         type="button"
                         onClick={() => {
                           setOrderFilterQuery('');
-                          setOrderStatusFilter('ALL');
+                          setOrderDateFilter('');
                         }}
                         className="self-start text-xs font-semibold text-[#9B2226] hover:underline sm:self-auto cursor-pointer"
                       >
@@ -464,32 +488,14 @@ export function ProductionView({
                       />
                     </div>
                     <div className="md:col-span-3">
-                      <select
-                        value={orderStatusFilter}
-                        onChange={(e) =>
-                          setOrderStatusFilter(
-                            e.target.value as
-                              | 'ALL'
-                              | 'WAREHOUSE_APPROVED'
-                              | 'IN_PRODUCTION'
-                          )
-                        }
-                        aria-label={t('فلتر حالة أمر التشغيل', 'Filter order status')}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#9B2226]"
-                      >
-                        <option value="ALL">
-                          {t(
-                            `كل الأوامر المعتمدة (${approvedOrders.length})`,
-                            `All Approved Orders (${approvedOrders.length})`
-                          )}
-                        </option>
-                        <option value="WAREHOUSE_APPROVED">
-                          {t('معتمد من المخازن (جديد)', 'WH Approved (New)')}
-                        </option>
-                        <option value="IN_PRODUCTION">
-                          {t('قيد الإنتاج', 'In Production')}
-                        </option>
-                      </select>
+                      <input
+                        type="date"
+                        value={orderDateFilter}
+                        onChange={(e) => setOrderDateFilter(e.target.value)}
+                        aria-label={t('فلتر بتاريخ الطلب', 'Filter by order date')}
+                        title={t('فلتر بتاريخ الطلب', 'Filter by order date')}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-800 outline-none focus:border-[#9B2226]"
+                      />
                     </div>
                     <div className="md:col-span-5">
                       <select
@@ -705,8 +711,8 @@ export function ProductionView({
           )}
 
           <section className="rounded-xl border border-slate-200 bg-white">
-            <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center">
-              <div className="flex flex-wrap items-center gap-2.5">
+            <div className="space-y-3 border-b border-slate-200 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-display text-base font-bold text-slate-900">
                   {t(
                     `كروت المنتج الصادرة (${filteredCards.length})`,
@@ -715,13 +721,17 @@ export function ProductionView({
                 </h2>
                 {(searchQuery ||
                   cardStatusFilter !== 'ALL' ||
-                  cardShiftFilter !== 'ALL') && (
+                  cardShiftFilter !== 'ALL' ||
+                  cardDateFilter ||
+                  cardProductFilter !== 'ALL') && (
                   <button
                     type="button"
                     onClick={() => {
                       setSearchQuery('');
                       setCardStatusFilter('ALL');
                       setCardShiftFilter('ALL');
+                      setCardDateFilter('');
+                      setCardProductFilter('ALL');
                     }}
                     className="text-xs font-semibold text-[#9B2226] hover:underline cursor-pointer"
                   >
@@ -729,8 +739,8 @@ export function ProductionView({
                   </button>
                 )}
               </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:items-center">
-                <div className="relative lg:w-64">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                <div className="relative">
                   <Search
                     className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 ${
                       isAr ? 'right-3' : 'left-3'
@@ -746,6 +756,29 @@ export function ProductionView({
                     }`}
                   />
                 </div>
+                <input
+                  type="date"
+                  value={cardDateFilter}
+                  onChange={(e) => setCardDateFilter(e.target.value)}
+                  aria-label={t('فلتر بتاريخ الإنتاج', 'Filter by production date')}
+                  title={t('فلتر بتاريخ الإنتاج', 'Filter by production date')}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm text-slate-800 outline-none focus:border-[#9B2226]"
+                />
+                <select
+                  value={cardProductFilter}
+                  onChange={(e) => setCardProductFilter(e.target.value)}
+                  aria-label={t('فلتر باسم المنتج', 'Filter by product name')}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-[#9B2226]"
+                >
+                  <option value="ALL">
+                    {t('كل المنتجات', 'All Products')}
+                  </option>
+                  {uniqueCardProducts.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
                 <select
                   value={cardStatusFilter}
                   onChange={(e) =>
@@ -754,7 +787,7 @@ export function ProductionView({
                     )
                   }
                   aria-label={t('فلتر قرار الجودة', 'Filter by QC status')}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-[#9B2226]"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-[#9B2226]"
                 >
                   <option value="ALL">
                     {t('كل الحالات', 'All Statuses')}
@@ -777,7 +810,7 @@ export function ProductionView({
                     setCardShiftFilter(e.target.value as 'ALL' | ShiftCode)
                   }
                   aria-label={t('فلتر الوردية', 'Filter by shift')}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-[#9B2226]"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-[#9B2226]"
                 >
                   <option value="ALL">
                     {t('كل الورديات', 'All Shifts')}
