@@ -1,0 +1,6 @@
+{
+  "name": "Pan Gulf Plastics — نظام إصدار كروت تعريف المنتج",
+  "description": "نظام صناعي متكامل لإدارة أوامر التشغيل وإصدار وطباعة كروت تعريف المنتج ومتابعة البالتات بين أقسام التخطيط والمخازن والإنتاج والجودة بقاعدة بيانات محلية IndexedDB.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
