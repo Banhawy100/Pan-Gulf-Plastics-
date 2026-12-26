@@ -202,6 +202,10 @@ html.dark :not(#printable-product-card):not(#printable-product-card *).text-red-
   color: #fca5a5;
 }
 
+html.dark :not(#printable-product-card):not(#printable-product-card *).text-blue-700 {
+  color: #93c5fd;
+}
+
 html.dark :not(#printable-product-card):not(#printable-product-card *).hover\:bg-slate-50:hover,
 html.dark :not(#printable-product-card):not(#printable-product-card *).hover\:bg-slate-50\/70:hover,
 html.dark :not(#printable-product-card):not(#printable-product-card *).hover\:bg-slate-50\/80:hover,

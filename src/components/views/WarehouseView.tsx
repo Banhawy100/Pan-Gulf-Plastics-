@@ -1,5 +1,12 @@
-import { useState } from 'react';
-import { Check, PackageCheck, Printer, XCircle } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import {
+  Check,
+  PackageCheck,
+  Printer,
+  Search,
+  Truck,
+  XCircle,
+} from 'lucide-react';
 import { ProductCard, ProductionOrder } from '../../types/system';
 import { usePreferences } from '../../lib/i18n';
 
@@ -10,6 +17,7 @@ interface WarehouseViewProps {
   onApproveOrder: (order: ProductionOrder) => Promise<void>;
   onRejectOrder: (order: ProductionOrder, reason: string) => Promise<void>;
   onConfirmReceiveCard: (card: ProductCard) => Promise<void>;
+  onTransferToCustomer: (card: ProductCard) => Promise<void>;
   onPreviewCard: (card: ProductCard) => void;
   onNotify: (
     type: 'success' | 'error' | 'warning' | 'info',
@@ -24,13 +32,17 @@ export function WarehouseView({
   onApproveOrder,
   onRejectOrder,
   onConfirmReceiveCard,
+  onTransferToCustomer,
   onPreviewCard,
   onNotify,
 }: WarehouseViewProps) {
-  const { t, formatDateTime } = usePreferences();
-  const [activeTab, setActiveTab] = useState<'orders' | 'pallets'>('orders');
+  const { t, isAr, formatDateTime } = usePreferences();
+  const [activeTab, setActiveTab] = useState<'orders' | 'pallets' | 'customers'>(
+    'orders'
+  );
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [customerSearch, setCustomerSearch] = useState('');
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const pendingOrders = orders.filter((o) => o.status === 'PENDING_WAREHOUSE');
@@ -38,8 +50,32 @@ export function WarehouseView({
     (c) => c.qcStatus === 'APPROVED' && !c.warehouseReceived
   );
   const receivedCards = cards.filter(
-    (c) => c.qcStatus === 'APPROVED' && c.warehouseReceived
+    (c) =>
+      c.qcStatus === 'APPROVED' &&
+      c.warehouseReceived &&
+      !c.deliveredToCustomer
   );
+  const customerCards = cards.filter(
+    (c) =>
+      c.qcStatus === 'APPROVED' &&
+      c.warehouseReceived &&
+      Boolean(c.deliveredToCustomer)
+  );
+
+  const filteredCustomerCards = useMemo(() => {
+    const q = customerSearch.trim().toLowerCase();
+    if (!q) return customerCards;
+    return customerCards.filter((card) =>
+      [
+        card.barcode,
+        card.productionOrder,
+        card.productName,
+        card.palletNumber,
+        card.batchNo,
+        card.deliveredToCustomerBy || '',
+      ].some((field) => field.toLowerCase().includes(q))
+    );
+  }, [customerCards, customerSearch]);
 
   const activeOrder =
     pendingOrders.find((o) => o.id === selectedOrderId) || pendingOrders[0] || null;
@@ -108,6 +144,23 @@ export function WarehouseView({
     }
   };
 
+  const handleTransferToCustomer = async (card: ProductCard) => {
+    setProcessingId(card.id);
+    try {
+      await onTransferToCustomer(card);
+      onNotify(
+        'success',
+        t('تم تحويل البالتة للعميل', 'Pallet transferred to customer'),
+        t(
+          `البالتة رقم ${card.palletNumber} (${card.barcode}) أصبحت حالتها اللوجستية «لدى العميل» وظهرت في سجل البالتات لدى العملاء.`,
+          `Pallet ${card.palletNumber} (${card.barcode}) status changed to "At Customer" and moved to the Customer Pallets Log.`
+        )
+      );
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
   return (
     <div className="space-y-6 animate-surface-enter">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -122,7 +175,7 @@ export function WarehouseView({
             )}
           </p>
         </div>
-        <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 shrink-0">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('orders')}
@@ -149,6 +202,20 @@ export function WarehouseView({
             {t(
               `استلام البالتات المقبولة (${approvedCardsPendingReceipt.length})`,
               `Receive Approved (${approvedCardsPendingReceipt.length})`
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('customers')}
+            className={`rounded-md px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'customers'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {t(
+              `سجل البالتات لدى العملاء (${customerCards.length})`,
+              `Customer Pallets (${customerCards.length})`
             )}
           </button>
         </div>
@@ -307,7 +374,7 @@ export function WarehouseView({
             </div>
           </div>
         )
-      ) : (
+      ) : activeTab === 'pallets' ? (
         <div className="space-y-6">
           <section className="rounded-xl border border-slate-200 bg-white">
             <div className="border-b border-slate-200 px-5 py-4">
@@ -408,37 +475,63 @@ export function WarehouseView({
                 </h3>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[780px] text-start text-xs">
+                <table className="w-full min-w-[920px] text-start text-xs">
                   <thead className="border-b border-slate-100 bg-slate-50/70 text-slate-500">
                     <tr>
                       <th className="px-4 py-2.5 text-start font-semibold">{t('الباركود', 'Barcode')}</th>
                       <th className="px-4 py-2.5 text-start font-semibold">{t('أمر الإنتاج', 'Order No.')}</th>
+                      <th className="px-4 py-2.5 text-start font-semibold">{t('اسم المنتج', 'Product Name')}</th>
                       <th className="px-4 py-2.5 text-start font-semibold">{t('البالتة', 'Pallet')}</th>
                       <th className="px-4 py-2.5 text-end font-semibold">{t('الكمية', 'Qty')}</th>
                       <th className="px-4 py-2.5 text-start font-semibold">{t('المستلم', 'Received By')}</th>
                       <th className="px-4 py-2.5 text-start font-semibold">{t('تاريخ الاستلام', 'Date')}</th>
+                      <th className="px-4 py-2.5 text-start font-semibold">{t('إجراءات', 'Actions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {receivedCards.map((card) => (
-                      <tr key={card.id}>
-                        <td className="px-4 py-2.5 font-mono font-semibold text-slate-900">
+                      <tr key={card.id} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-2.5 font-mono font-semibold text-slate-900 whitespace-nowrap">
                           {card.barcode}
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-slate-600">
+                        <td className="px-4 py-2.5 font-mono text-slate-600 whitespace-nowrap">
                           {card.productionOrder}
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-slate-700">
+                        <td className="px-4 py-2.5 text-slate-800 max-w-[200px] truncate">
+                          {card.productName}
+                        </td>
+                        <td className="px-4 py-2.5 font-mono text-slate-700 whitespace-nowrap">
                           {card.palletNumber}
                         </td>
-                        <td className="px-4 py-2.5 text-end font-mono tabular-nums text-slate-800">
+                        <td className="px-4 py-2.5 text-end font-mono tabular-nums text-slate-800 whitespace-nowrap">
                           {card.palletQty.toLocaleString('en-US')}
                         </td>
-                        <td className="px-4 py-2.5 text-slate-700">
+                        <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">
                           {card.warehouseReceivedBy || '—'}
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-slate-500">
+                        <td className="px-4 py-2.5 font-mono text-slate-500 whitespace-nowrap">
                           {formatDateTime(card.warehouseReceivedAt)}
+                        </td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={processingId === card.id}
+                              onClick={() => handleTransferToCustomer(card)}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#9B2226] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#7F1B1E] disabled:opacity-60 cursor-pointer"
+                            >
+                              <Truck className="h-3.5 w-3.5" />
+                              {t('تحويل للعميل', 'Transfer to Customer')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onPreviewCard(card)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                              {t('الكارت', 'Card')}
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -448,6 +541,119 @@ export function WarehouseView({
             </section>
           )}
         </div>
+      ) : (
+        <section className="rounded-xl border border-slate-200 bg-white">
+          <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="font-display text-base font-bold text-slate-900">
+                {t(
+                  `سجل البالتات لدى العملاء (${filteredCustomerCards.length})`,
+                  `Customer Pallets Log (${filteredCustomerCards.length})`
+                )}
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {t(
+                  'جميع البالتات التي تم تحويلها من المخازن وتغيّرت حالتها اللوجستية إلى «لدى العميل».',
+                  'All pallets dispatched from Warehouse with logistic status "At Customer".'
+                )}
+              </p>
+            </div>
+            <div className="relative w-full sm:w-72">
+              <Search
+                className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 ${
+                  isAr ? 'right-3' : 'left-3'
+                }`}
+              />
+              <input
+                type="search"
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                placeholder={t(
+                  'بحث بالباركود أو أمر الإنتاج أو البالتة...',
+                  'Search barcode, order no. or pallet...'
+                )}
+                className={`w-full rounded-lg border border-slate-300 bg-white py-1.5 text-sm outline-none focus:border-[#9B2226] ${
+                  isAr ? 'pl-3 pr-9' : 'pl-9 pr-3'
+                }`}
+              />
+            </div>
+          </div>
+          {filteredCustomerCards.length === 0 ? (
+            <div className="px-6 py-16 text-center">
+              <Truck className="mx-auto mb-3 h-10 w-10 text-slate-300" />
+              <h3 className="font-display text-base font-bold text-slate-800">
+                {t(
+                  'لا توجد بالتات محوّلة للعملاء بعد',
+                  'No pallets transferred to customers yet'
+                )}
+              </h3>
+              <p className="mt-1 text-sm text-slate-500">
+                {t(
+                  'اضغط على «تحويل للعميل» بجانب أي بالتة في سجل البالتات التي تم سحبها للمخازن لنقلها هنا.',
+                  'Click "Transfer to Customer" on any pallet in Received Pallets History to list it here.'
+                )}
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[960px] text-start text-xs">
+                <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('الباركود', 'Barcode')}</th>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('أمر الإنتاج', 'Order No.')}</th>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('اسم المنتج', 'Product Name')}</th>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('رقم البالتة', 'Pallet ID')}</th>
+                    <th className="px-4 py-3 text-end font-semibold whitespace-nowrap">{t('الكمية', 'Qty')}</th>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('الحالة اللوجستية', 'Logistic Status')}</th>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('بواسطة', 'Dispatched By')}</th>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('تاريخ التحويل', 'Transfer Date')}</th>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('الكارت', 'Card')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredCustomerCards.map((card) => (
+                    <tr key={card.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">
+                        {card.barcode}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-slate-700 whitespace-nowrap">
+                        {card.productionOrder}
+                      </td>
+                      <td className="px-4 py-3 font-medium text-slate-800 max-w-[200px] truncate">
+                        {card.productName}
+                      </td>
+                      <td className="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">
+                        {card.palletNumber}
+                      </td>
+                      <td className="px-4 py-3 text-end font-mono font-semibold tabular-nums text-slate-900 whitespace-nowrap">
+                        {card.palletQty.toLocaleString('en-US')}
+                      </td>
+                      <td className="px-4 py-3 font-bold text-blue-700 whitespace-nowrap">
+                        {t('لدى العميل', 'At Customer')}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
+                        {card.deliveredToCustomerBy || '—'}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-slate-500 whitespace-nowrap">
+                        {formatDateTime(card.deliveredToCustomerAt)}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => onPreviewCard(card)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          {t('الكارت', 'Card')}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
     </div>
   );

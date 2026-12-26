@@ -89,6 +89,10 @@ export interface ProductCard {
   warehouseReceived: boolean;
   warehouseReceivedBy?: string;
   warehouseReceivedAt?: string;
+  // Customer delivery status after warehouse receipt
+  deliveredToCustomer?: boolean;
+  deliveredToCustomerBy?: string;
+  deliveredToCustomerAt?: string;
   // Production quarantine transfer for Sort / Scrap pallets
   quarantineMoved: boolean;
   quarantineMovedBy?: string;

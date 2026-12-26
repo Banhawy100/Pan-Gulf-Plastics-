@@ -57,6 +57,16 @@ export function RecallView({
         card.operator,
         QC_STATUS_META[card.qcStatus].ar,
         QC_STATUS_META[card.qcStatus].en,
+        card.deliveredToCustomer
+          ? 'لدى العميل'
+          : card.warehouseReceived
+            ? 'تم السحب للمخزن'
+            : '',
+        card.deliveredToCustomer
+          ? 'At Customer'
+          : card.warehouseReceived
+            ? 'Received in warehouse'
+            : '',
         card.barcode,
       ].some((val) => val.toLowerCase().includes(q));
     });
@@ -254,9 +264,11 @@ export function RecallView({
                 paginatedCards.map((card) => {
                   const logisticNote =
                     card.qcStatus === 'APPROVED'
-                      ? card.warehouseReceived
-                        ? t('تم السحب للمخزن', 'Received in warehouse')
-                        : t('بانتظار السحب للمخزن', 'Awaiting warehouse pickup')
+                      ? card.deliveredToCustomer
+                        ? t('لدى العميل', 'At Customer')
+                        : card.warehouseReceived
+                          ? t('تم السحب للمخزن', 'Received in warehouse')
+                          : t('بانتظار السحب للمخزن', 'Awaiting warehouse pickup')
                       : card.qcStatus === 'SORT' || card.qcStatus === 'SCRAP'
                         ? card.quarantineReceived
                           ? t('تم الاستلام بمنطقة المحجوزات', 'Received in quarantine')
@@ -332,7 +344,13 @@ export function RecallView({
                       <td className="px-3 py-2.5 font-mono font-bold text-slate-900 whitespace-nowrap">
                         {card.barcode}
                       </td>
-                      <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">
+                      <td
+                        className={`px-3 py-2.5 whitespace-nowrap ${
+                          card.deliveredToCustomer
+                            ? 'font-bold text-blue-700'
+                            : 'text-slate-600'
+                        }`}
+                      >
                         {logisticNote}
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">

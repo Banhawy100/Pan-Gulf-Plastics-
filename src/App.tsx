@@ -346,6 +346,30 @@ export default function App() {
     }));
   };
 
+  const handleTransferToCustomer = async (card: ProductCard) => {
+    const now = new Date().toISOString();
+    const updated: ProductCard = {
+      ...card,
+      deliveredToCustomer: true,
+      deliveredToCustomerBy: actorName('warehouse'),
+      deliveredToCustomerAt: now,
+      updatedAt: now,
+    };
+    await saveCard(updated);
+    const log = await addAuditLog({
+      department: 'warehouse',
+      actor: actorName('warehouse'),
+      action: 'تحويل بالتة للعميل (لدى العميل)',
+      entityRef: card.barcode,
+      details: `بالتة ${card.palletNumber} — كمية ${card.palletQty}`,
+    });
+    setSnapshot((prev) => ({
+      ...prev,
+      cards: prev.cards.map((c) => (c.id === updated.id ? updated : c)),
+      auditLog: [log, ...prev.auditLog],
+    }));
+  };
+
   const handleIssueCard = async (card: ProductCard, order: ProductionOrder) => {
     await saveCard(card);
     let updatedOrder = order;
@@ -539,6 +563,9 @@ export default function App() {
       warehouseReceived: false,
       warehouseReceivedBy: undefined,
       warehouseReceivedAt: undefined,
+      deliveredToCustomer: undefined,
+      deliveredToCustomerBy: undefined,
+      deliveredToCustomerAt: undefined,
       quarantineDisposition: 'REWORK',
       quarantineDispositionBy: actorName('quality'),
       quarantineDispositionAt: now,
@@ -852,6 +879,7 @@ export default function App() {
             onApproveOrder={handleApproveOrder}
             onRejectOrder={handleRejectOrder}
             onConfirmReceiveCard={handleConfirmReceiveCard}
+            onTransferToCustomer={handleTransferToCustomer}
             onPreviewCard={setPreviewCard}
             onNotify={notify}
           />

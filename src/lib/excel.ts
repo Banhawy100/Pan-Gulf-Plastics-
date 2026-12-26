@@ -194,6 +194,7 @@ export function exportRecallCardsExcel(cards: ProductCard[], filename = 'است�
     'ختم الجودة': card.qcStamp || '',
     'الباركود': card.barcode,
     'تم السحب للمخازن': card.warehouseReceived ? 'نعم' : 'لا',
+    'لدى العميل': card.deliveredToCustomer ? 'نعم' : 'لا',
     'تم النقل للمحجوزات': card.quarantineMoved ? 'نعم' : 'لا',
   }));
 
