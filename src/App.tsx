@@ -110,7 +110,21 @@ export default function App() {
   const reloadAll = useCallback(async () => {
     try {
       const data = await initializeAndLoadAll();
-      setSnapshot(data);
+      // Normalize any legacy pallets sent to crushing before qcStatus was updated to SCRAP
+      const normalizedCards = await Promise.all(
+        data.cards.map(async (c) => {
+          if (
+            c.quarantineDisposition === 'SCRAP_SENT' &&
+            c.qcStatus !== 'SCRAP'
+          ) {
+            const fixed: ProductCard = { ...c, qcStatus: 'SCRAP' };
+            await saveCard(fixed);
+            return fixed;
+          }
+          return c;
+        })
+      );
+      setSnapshot({ ...data, cards: normalizedCards });
       setLoadError('');
     } catch (err) {
       setLoadError(
@@ -599,6 +613,9 @@ export default function App() {
     const now = new Date().toISOString();
     const updated: ProductCard = {
       ...card,
+      qcStatus: 'SCRAP',
+      qcInspector: actorName('quality'),
+      qcCheckedAt: now,
       quarantineDisposition: 'SCRAP_SENT',
       quarantineDispositionBy: actorName('quality'),
       quarantineDispositionAt: now,

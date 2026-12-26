@@ -61,12 +61,20 @@ export function RecallView({
           ? 'لدى العميل'
           : card.warehouseReceived
             ? 'تم السحب للمخزن'
-            : '',
+            : card.quarantineDisposition === 'SCRAP_SENT'
+              ? card.scrapReceivedByProduction
+                ? 'تم التسليم للإنتاج للتكسير'
+                : 'تم التحويل للتكسير بانتظار استلام الإنتاج'
+              : '',
         card.deliveredToCustomer
           ? 'At Customer'
           : card.warehouseReceived
             ? 'Received in warehouse'
-            : '',
+            : card.quarantineDisposition === 'SCRAP_SENT'
+              ? card.scrapReceivedByProduction
+                ? 'Received by Production for crushing'
+                : 'Sent to crushing awaiting Production receipt'
+              : '',
         card.barcode,
       ].some((val) => val.toLowerCase().includes(q));
     });
@@ -269,13 +277,25 @@ export function RecallView({
                         : card.warehouseReceived
                           ? t('تم السحب للمخزن', 'Received in warehouse')
                           : t('بانتظار السحب للمخزن', 'Awaiting warehouse pickup')
-                      : card.qcStatus === 'SORT' || card.qcStatus === 'SCRAP'
-                        ? card.quarantineReceived
-                          ? t('تم الاستلام بمنطقة المحجوزات', 'Received in quarantine')
-                          : card.quarantineMoved
-                            ? t('تم التحويل — بانتظار استلام الجودة', 'Moved — awaiting QC receipt')
-                            : t('بانتظار النقل والاستلام بالمحجوزات', 'Awaiting move & quarantine receipt')
-                        : '—';
+                      : card.quarantineDisposition === 'SCRAP_SENT'
+                        ? card.scrapReceivedByProduction
+                          ? t(
+                              'تم التسليم للإنتاج للتكسير',
+                              'Received by Production for crushing'
+                            )
+                          : t(
+                              'تم التحويل للتكسير — بانتظار استلام الإنتاج',
+                              'Sent to crushing — awaiting Production receipt'
+                            )
+                        : card.qcStatus === 'SORT' ||
+                            card.qcStatus === 'SCRAP' ||
+                            card.qcStatus === 'REJECTED'
+                          ? card.quarantineReceived
+                            ? t('تم الاستلام بمنطقة المحجوزات', 'Received in quarantine')
+                            : card.quarantineMoved
+                              ? t('تم التحويل — بانتظار استلام الجودة', 'Moved — awaiting QC receipt')
+                              : t('بانتظار النقل والاستلام بالمحجوزات', 'Awaiting move & quarantine receipt')
+                          : '—';
 
                   return (
                     <tr key={card.id} className="hover:bg-slate-50/80">
@@ -348,7 +368,11 @@ export function RecallView({
                         className={`px-3 py-2.5 whitespace-nowrap ${
                           card.deliveredToCustomer
                             ? 'font-bold text-blue-700'
-                            : 'text-slate-600'
+                            : card.quarantineDisposition === 'SCRAP_SENT'
+                              ? card.scrapReceivedByProduction
+                                ? 'font-bold text-red-700'
+                                : 'font-semibold text-amber-700'
+                              : 'text-slate-600'
                         }`}
                       >
                         {logisticNote}

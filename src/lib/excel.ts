@@ -173,30 +173,56 @@ export async function parseCatalogExcel(file: File): Promise<CatalogItem[]> {
 }
 
 export function exportRecallCardsExcel(cards: ProductCard[], filename = 'استدعاء_كروت_المنتج_PanGulf.xlsx') {
-  const rows = cards.map((card) => ({
-    'أمر الانتاج': card.productionOrder,
-    'أسم المنتج': card.productName,
-    'الماكينة': card.machine,
-    'كود المنتج الداخلي': card.productCode,
-    'كود اللون الداخلي': card.colorCode,
-    'كود الخامة الداخلي': card.materialCode,
-    'اسم الخامة': card.materialName,
-    'اسم اللون': card.colorName,
-    'كمية الانتاج المطلوبة': card.requiredQty,
-    'تاريخ الطلب': card.orderDate,
-    'تاريخ الانتاج': card.productionDate,
-    'الوردية': SHIFT_LABELS[card.shift] || card.shift,
-    'رقم التشغيلة': card.batchNo,
-    'رقم البالتة': card.palletNumber,
-    'العدد بالبالتة': card.palletQty,
-    'المشغل': card.operator,
-    'حالة البالتة': QC_STATUS_META[card.qcStatus].ar,
-    'ختم الجودة': card.qcStamp || '',
-    'الباركود': card.barcode,
-    'تم السحب للمخازن': card.warehouseReceived ? 'نعم' : 'لا',
-    'لدى العميل': card.deliveredToCustomer ? 'نعم' : 'لا',
-    'تم النقل للمحجوزات': card.quarantineMoved ? 'نعم' : 'لا',
-  }));
+  const rows = cards.map((card) => {
+    const effectiveQcStatus =
+      card.quarantineDisposition === 'SCRAP_SENT' ? 'SCRAP' : card.qcStatus;
+    const logisticStatus =
+      effectiveQcStatus === 'APPROVED'
+        ? card.deliveredToCustomer
+          ? 'لدى العميل'
+          : card.warehouseReceived
+            ? 'تم السحب للمخزن'
+            : 'بانتظار السحب للمخزن'
+        : card.quarantineDisposition === 'SCRAP_SENT'
+          ? card.scrapReceivedByProduction
+            ? 'تم التسليم للإنتاج للتكسير'
+            : 'تم التحويل للتكسير — بانتظار استلام الإنتاج'
+          : effectiveQcStatus === 'SORT' ||
+              effectiveQcStatus === 'SCRAP' ||
+              effectiveQcStatus === 'REJECTED'
+            ? card.quarantineReceived
+              ? 'تم الاستلام بمنطقة المحجوزات'
+              : card.quarantineMoved
+                ? 'تم التحويل — بانتظار استلام الجودة'
+                : 'بانتظار النقل والاستلام بالمحجوزات'
+            : '—';
+
+    return {
+      'أمر الانتاج': card.productionOrder,
+      'أسم المنتج': card.productName,
+      'الماكينة': card.machine,
+      'كود المنتج الداخلي': card.productCode,
+      'كود اللون الداخلي': card.colorCode,
+      'كود الخامة الداخلي': card.materialCode,
+      'اسم الخامة': card.materialName,
+      'اسم اللون': card.colorName,
+      'كمية الانتاج المطلوبة': card.requiredQty,
+      'تاريخ الطلب': card.orderDate,
+      'تاريخ الانتاج': card.productionDate,
+      'الوردية': SHIFT_LABELS[card.shift] || card.shift,
+      'رقم التشغيلة': card.batchNo,
+      'رقم البالتة': card.palletNumber,
+      'العدد بالبالتة': card.palletQty,
+      'المشغل': card.operator,
+      'حالة البالتة': QC_STATUS_META[effectiveQcStatus].ar,
+      'ختم الجودة': card.qcStamp || '',
+      'الباركود': card.barcode,
+      'الحالة اللوجيستية': logisticStatus,
+      'تم السحب للمخازن': card.warehouseReceived ? 'نعم' : 'لا',
+      'لدى العميل': card.deliveredToCustomer ? 'نعم' : 'لا',
+      'تم النقل للمحجوزات': card.quarantineMoved ? 'نعم' : 'لا',
+    };
+  });
 
   const worksheet = XLSX.utils.json_to_sheet(rows);
   const workbook = XLSX.utils.book_new();

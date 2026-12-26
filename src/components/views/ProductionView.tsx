@@ -1154,7 +1154,23 @@ export function ProductionView({
                           {formatDateTime(card.quarantineMovedAt)}
                         </td>
                         <td className="px-4 py-2.5 whitespace-nowrap">
-                          {card.quarantineReceived ? (
+                          {card.quarantineDisposition === 'SCRAP_SENT' ? (
+                            card.scrapReceivedByProduction ? (
+                              <span className="font-bold text-red-700">
+                                {t(
+                                  'تم التسليم للإنتاج للتكسير',
+                                  'Received by Production for crushing'
+                                )}
+                              </span>
+                            ) : (
+                              <span className="font-semibold text-amber-700">
+                                {t(
+                                  'تم التحويل للتكسير — بانتظار استلام الإنتاج',
+                                  'Sent to crushing — awaiting Production receipt'
+                                )}
+                              </span>
+                            )
+                          ) : card.quarantineReceived ? (
                             <span className="font-semibold text-emerald-700">
                               {t(
                                 'تم الاستلام والإضافة بالمحجوزات',
