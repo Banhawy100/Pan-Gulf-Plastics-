@@ -63,26 +63,81 @@ export async function parseCatalogExcel(file: File): Promise<CatalogItem[]> {
     throw new Error('ورقة العمل فارغة ولا تحتوي على صفوف بيانات.');
   }
 
-  const readField = (row: Record<string, unknown>, candidates: string[]): string => {
-    for (const key of Object.keys(row)) {
-      const clean = key.trim().replace(/\s+/g, ' ');
-      if (candidates.some((c) => clean === c || clean.includes(c))) {
-        return String(row[key] ?? '').trim();
-      }
+  const normalizeHeader = (value: string): string =>
+    value
+      .trim()
+      .replace(/\s+/g, ' ')
+      .replace(/[أإآ]/g, 'ا')
+      .toLowerCase();
+
+  const readField = (
+    row: Record<string, unknown>,
+    candidates: string[],
+    excludeTokens: string[] = []
+  ): string => {
+    const entries = Object.keys(row).map((key) => ({
+      key,
+      norm: normalizeHeader(key),
+    }));
+    const normalizedExcludes = excludeTokens.map(normalizeHeader);
+    const isExcluded = (norm: string) =>
+      normalizedExcludes.some((tok) => norm.includes(tok));
+
+    // Pass 1: exact match respecting candidate priority
+    for (const candidate of candidates) {
+      const candNorm = normalizeHeader(candidate);
+      const match = entries.find(
+        (e) => !isExcluded(e.norm) && e.norm === candNorm
+      );
+      if (match) return String(row[match.key] ?? '').trim();
     }
+
+    // Pass 2: substring match respecting candidate priority
+    for (const candidate of candidates) {
+      const candNorm = normalizeHeader(candidate);
+      const match = entries.find(
+        (e) => !isExcluded(e.norm) && e.norm.includes(candNorm)
+      );
+      if (match) return String(row[match.key] ?? '').trim();
+    }
+
     return '';
   };
 
   const parsed: CatalogItem[] = [];
 
   for (const row of rawRows) {
-    const productName = readField(row, ['أسم المنتج', 'اسم المنتج', 'Product Name']);
-    const machine = readField(row, ['الماكينة', 'Machine']);
-    const productCode = readField(row, ['كود المنتج الداخلي', 'كود المنتج', 'Product Code']);
-    const colorCode = readField(row, ['كود اللون الداخلي', 'كود اللون', 'Color Code']);
-    const materialCode = readField(row, ['كود الخامة الداخلي', 'كود الخامة', 'Material Code']);
-    const materialName = readField(row, ['اسم الخامة', 'أسم الخامة', 'Material Name']);
-    const colorName = readField(row, ['اسم اللون', 'أسم اللون', 'اللون', 'Color Name', 'Color']);
+    const productName = readField(
+      row,
+      ['أسم المنتج', 'اسم المنتج', 'Product Name'],
+      ['كود', 'code']
+    );
+    const machine = readField(row, ['الماكينة', 'ماكينة', 'Machine']);
+    const productCode = readField(row, [
+      'كود المنتج الداخلي',
+      'كود المنتج',
+      'Product Code',
+    ]);
+    const colorCode = readField(row, [
+      'كود اللون الداخلي',
+      'كود اللون',
+      'Color Code',
+    ]);
+    const materialCode = readField(row, [
+      'كود الخامة الداخلي',
+      'كود الخامة',
+      'Material Code',
+    ]);
+    const materialName = readField(
+      row,
+      ['اسم الخامة', 'أسم الخامة', 'الخامة', 'Material Name', 'Material'],
+      ['كود', 'code']
+    );
+    const colorName = readField(
+      row,
+      ['اسم اللون', 'أسم اللون', 'اللون', 'Color Name', 'Color'],
+      ['كود', 'code']
+    );
 
     if (
       !productName &&
