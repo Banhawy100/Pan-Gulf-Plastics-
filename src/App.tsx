@@ -464,13 +464,14 @@ export default function App() {
   const handleRejectQc = async (
     card: ProductCard,
     reason: string,
-    controllerName = ''
+    controllerName = '',
+    status: 'SORT' | 'SCRAP' | 'REJECTED' = 'REJECTED'
   ) => {
     const now = new Date().toISOString();
     const trimmedController = controllerName.trim();
     const updated: ProductCard = {
       ...card,
-      qcStatus: 'REJECTED',
+      qcStatus: status,
       qcInspector: actorName('quality'),
       qcControllerName: trimmedController || undefined,
       qcRejectReason: reason,
@@ -482,7 +483,12 @@ export default function App() {
     const log = await addAuditLog({
       department: 'quality',
       actor: actorName('quality'),
-      action: 'رفض كارت المنتج من الجودة',
+      action:
+        status === 'SORT'
+          ? 'رفض كارت المنتج للفرز (Sort)'
+          : status === 'SCRAP'
+            ? 'رفض كارت المنتج للتكسير (Scrap)'
+            : 'رفض كارت المنتج من الجودة',
       entityRef: card.barcode,
       details: trimmedController
         ? `مراقب الجودة: ${trimmedController} — ${reason}`

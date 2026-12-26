@@ -89,8 +89,9 @@ export function QuarantineView({
   );
 
   const sortCount = receivedCards.filter((c) => c.qcStatus === 'SORT').length;
-  const scrapCount = receivedCards.filter(
-    (c) => c.qcStatus === 'SCRAP' || c.qcStatus === 'REJECTED'
+  const scrapCount = receivedCards.filter((c) => c.qcStatus === 'SCRAP').length;
+  const rejectedCount = receivedCards.filter(
+    (c) => c.qcStatus === 'REJECTED'
   ).length;
 
   const currentList = useMemo(() => {
@@ -348,7 +349,11 @@ export function QuarantineView({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div
+        className={`grid grid-cols-2 gap-4 ${
+          rejectedCount > 0 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+        }`}
+      >
         <MetricTile
           label={t('إجمالي المضاف بالمحجوزات', 'Confirmed in Quarantine')}
           value={receivedCards.length}
@@ -368,6 +373,13 @@ export function QuarantineView({
           value={scrapCount}
           tone="red"
         />
+        {rejectedCount > 0 && (
+          <MetricTile
+            label={t('مرفوض مستلم (Rejected)', 'Rejected Received')}
+            value={rejectedCount}
+            tone="red"
+          />
+        )}
       </div>
 
       <section className="rounded-xl border border-slate-200 bg-white p-4">

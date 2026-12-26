@@ -21,7 +21,8 @@ interface QualityViewProps {
   onRejectQc: (
     card: ProductCard,
     reason: string,
-    controllerName: string
+    controllerName: string,
+    status: 'SORT' | 'SCRAP' | 'REJECTED'
   ) => Promise<void>;
   onApproveQuarantineReceipt?: (
     card: ProductCard,
@@ -137,21 +138,28 @@ export function QualityView({
       );
       return;
     }
+    const rejectStatus: 'SORT' | 'SCRAP' | 'REJECTED' =
+      decision === 'SORT' || decision === 'SCRAP' ? decision : 'REJECTED';
     setProcessing(true);
     try {
-      await onRejectQc(activeCard, notes.trim(), qcControllerName.trim());
+      await onRejectQc(
+        activeCard,
+        notes.trim(),
+        qcControllerName.trim(),
+        rejectStatus
+      );
       setQcStamp('');
       setQcControllerName('');
       setNotes('');
       onNotify(
         'warning',
         t(
-          'تم رفض البالتة وإرسال إشعار لقسم الإنتاج',
-          'Pallet rejected — Production notified'
+          `تم تسجيل قرار الجودة (${QC_STATUS_META[rejectStatus].ar}) وإرسال إشعار لقسم الإنتاج`,
+          `QC decision saved (${QC_STATUS_META[rejectStatus].en}) — Production notified`
         ),
         t(
-          `تم رفض البالتة رقم ${activeCard.palletNumber} وإرسال إشعار لقسم الإنتاج لطلب استلامها في منطقة المحجوزات.`,
-          `Pallet ${activeCard.palletNumber} rejected and Production was notified to request Quarantine receipt.`
+          `تم رفض البالتة رقم ${activeCard.palletNumber} (${QC_STATUS_META[rejectStatus].ar}) وإرسال إشعار لقسم الإنتاج لطلب استلامها في منطقة المحجوزات.`,
+          `Pallet ${activeCard.palletNumber} (${QC_STATUS_META[rejectStatus].en}) rejected and Production was notified to request Quarantine receipt.`
         )
       );
     } finally {
