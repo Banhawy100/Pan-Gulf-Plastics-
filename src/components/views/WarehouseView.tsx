@@ -37,11 +37,12 @@ export function WarehouseView({
   onNotify,
 }: WarehouseViewProps) {
   const { t, isAr, formatDateTime } = usePreferences();
-  const [activeTab, setActiveTab] = useState<'orders' | 'pallets' | 'customers'>(
-    'orders'
-  );
+  const [activeTab, setActiveTab] = useState<
+    'orders' | 'pallets' | 'warehouse_stock' | 'customers'
+  >('orders');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [warehouseSearch, setWarehouseSearch] = useState('');
   const [customerSearch, setCustomerSearch] = useState('');
   const [processingId, setProcessingId] = useState<string | null>(null);
 
@@ -60,6 +61,26 @@ export function WarehouseView({
       c.qcStatus === 'APPROVED' &&
       c.warehouseReceived &&
       Boolean(c.deliveredToCustomer)
+  );
+
+  const filteredReceivedCards = useMemo(() => {
+    const q = warehouseSearch.trim().toLowerCase();
+    if (!q) return receivedCards;
+    return receivedCards.filter((card) =>
+      [
+        card.barcode,
+        card.productionOrder,
+        card.productName,
+        card.palletNumber,
+        card.batchNo,
+        card.warehouseReceivedBy || '',
+      ].some((field) => field.toLowerCase().includes(q))
+    );
+  }, [receivedCards, warehouseSearch]);
+
+  const filteredReceivedTotalQty = useMemo(
+    () => filteredReceivedCards.reduce((sum, c) => sum + c.palletQty, 0),
+    [filteredReceivedCards]
   );
 
   const filteredCustomerCards = useMemo(() => {
@@ -202,6 +223,20 @@ export function WarehouseView({
             {t(
               `استلام البالتات المقبولة (${approvedCardsPendingReceipt.length})`,
               `Receive Approved (${approvedCardsPendingReceipt.length})`
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('warehouse_stock')}
+            className={`rounded-md px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'warehouse_stock'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {t(
+              `سجل البالتات لدى المخازن (${receivedCards.length})`,
+              `Warehouse Pallets (${receivedCards.length})`
             )}
           </button>
           <button
@@ -541,6 +576,133 @@ export function WarehouseView({
             </section>
           )}
         </div>
+      ) : activeTab === 'warehouse_stock' ? (
+        <section className="rounded-xl border border-slate-200 bg-white">
+          <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="font-display text-base font-bold text-slate-900">
+                {t(
+                  `سجل البالتات لدى المخازن (${filteredReceivedCards.length})`,
+                  `Warehouse Pallets Log (${filteredReceivedCards.length})`
+                )}
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {t(
+                  `جميع البالتات المسحوبة والمتاحة حالياً في المخازن — إجمالي الكمية: `,
+                  `All pallets currently in Warehouse stock — Total Qty: `
+                )}
+                <strong className="font-mono tabular-nums text-slate-800">
+                  {filteredReceivedTotalQty.toLocaleString('en-US')}
+                </strong>
+              </p>
+            </div>
+            <div className="relative w-full sm:w-72">
+              <Search
+                className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 ${
+                  isAr ? 'right-3' : 'left-3'
+                }`}
+              />
+              <input
+                type="search"
+                value={warehouseSearch}
+                onChange={(e) => setWarehouseSearch(e.target.value)}
+                placeholder={t(
+                  'بحث بالباركود أو أمر الإنتاج أو البالتة...',
+                  'Search barcode, order no. or pallet...'
+                )}
+                className={`w-full rounded-lg border border-slate-300 bg-white py-1.5 text-sm outline-none focus:border-[#9B2226] ${
+                  isAr ? 'pl-3 pr-9' : 'pl-9 pr-3'
+                }`}
+              />
+            </div>
+          </div>
+          {filteredReceivedCards.length === 0 ? (
+            <div className="px-6 py-16 text-center">
+              <PackageCheck className="mx-auto mb-3 h-10 w-10 text-slate-300" />
+              <h3 className="font-display text-base font-bold text-slate-800">
+                {t(
+                  'لا توجد بالتات مسجلة لدى المخازن حالياً',
+                  'No pallets currently in Warehouse stock'
+                )}
+              </h3>
+              <p className="mt-1 text-sm text-slate-500">
+                {t(
+                  'تظهر هنا جميع البالتات بعد تأكيد سحبها من تبويب «استلام البالتات المقبولة» وقبل تحويلها للعملاء.',
+                  'Pallets appear here after confirming pickup from Receive Approved and before transferring to customers.'
+                )}
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[960px] text-start text-xs">
+                <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('الباركود', 'Barcode')}</th>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('أمر الإنتاج', 'Order No.')}</th>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('اسم المنتج', 'Product Name')}</th>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('رقم البالتة', 'Pallet ID')}</th>
+                    <th className="px-4 py-3 text-end font-semibold whitespace-nowrap">{t('الكمية', 'Qty')}</th>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('الحالة اللوجستية', 'Logistic Status')}</th>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('المستلم', 'Received By')}</th>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('تاريخ الاستلام', 'Date')}</th>
+                    <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('إجراءات', 'Actions')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredReceivedCards.map((card) => (
+                    <tr key={card.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">
+                        {card.barcode}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-slate-700 whitespace-nowrap">
+                        {card.productionOrder}
+                      </td>
+                      <td className="px-4 py-3 font-medium text-slate-800 max-w-[200px] truncate">
+                        {card.productName}
+                      </td>
+                      <td className="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">
+                        {card.palletNumber}
+                      </td>
+                      <td className="px-4 py-3 text-end font-mono font-semibold tabular-nums text-slate-900 whitespace-nowrap">
+                        {card.palletQty.toLocaleString('en-US')}
+                      </td>
+                      <td className="px-4 py-3 font-bold text-emerald-700 whitespace-nowrap">
+                        {t('لدى المخازن', 'In Warehouse')}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
+                        {card.warehouseReceivedBy || '—'}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-slate-500 whitespace-nowrap">
+                        {formatDateTime(card.warehouseReceivedAt)}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={processingId === card.id}
+                            onClick={() => handleTransferToCustomer(card)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#9B2226] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#7F1B1E] disabled:opacity-60 cursor-pointer"
+                          >
+                            <Truck className="h-3.5 w-3.5" />
+                            {t('تحويل للعميل', 'Transfer to Customer')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onPreviewCard(card)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                            {t('الكارت', 'Card')}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       ) : (
         <section className="rounded-xl border border-slate-200 bg-white">
           <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center">
