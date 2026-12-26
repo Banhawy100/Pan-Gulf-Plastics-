@@ -56,7 +56,17 @@ export function ProductionView({
   const [palletNumber, setPalletNumber] = useState('1');
   const [palletQty, setPalletQty] = useState('');
   const [operator, setOperator] = useState('');
+  const [orderFilterQuery, setOrderFilterQuery] = useState('');
+  const [orderStatusFilter, setOrderStatusFilter] = useState<
+    'ALL' | 'WAREHOUSE_APPROVED' | 'IN_PRODUCTION'
+  >('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [cardStatusFilter, setCardStatusFilter] = useState<
+    'ALL' | ProductCard['qcStatus']
+  >('ALL');
+  const [cardShiftFilter, setCardShiftFilter] = useState<'ALL' | ShiftCode>(
+    'ALL'
+  );
   const [submitting, setSubmitting] = useState(false);
 
   const approvedOrders = useMemo(
@@ -67,9 +77,28 @@ export function ProductionView({
     [orders]
   );
 
+  const filteredApprovedOrders = useMemo(() => {
+    const q = orderFilterQuery.trim().toLowerCase();
+    return approvedOrders.filter((o) => {
+      if (orderStatusFilter !== 'ALL' && o.status !== orderStatusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return [
+        o.productionOrder,
+        o.productName,
+        o.productCode,
+        o.machine,
+        o.materialName || '',
+        o.colorName || '',
+        o.orderDate,
+      ].some((f) => f.toLowerCase().includes(q));
+    });
+  }, [approvedOrders, orderFilterQuery, orderStatusFilter]);
+
   const selectedOrder =
-    approvedOrders.find((o) => o.id === selectedOrderId) ||
-    approvedOrders[0] ||
+    filteredApprovedOrders.find((o) => o.id === selectedOrderId) ||
+    filteredApprovedOrders[0] ||
     null;
 
   const quarantinePending = useMemo(
@@ -273,9 +302,15 @@ export function ProductionView({
 
   const filteredCards = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return cards;
-    return cards.filter((c) =>
-      [
+    return cards.filter((c) => {
+      if (cardStatusFilter !== 'ALL' && c.qcStatus !== cardStatusFilter) {
+        return false;
+      }
+      if (cardShiftFilter !== 'ALL' && c.shift !== cardShiftFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return [
         c.barcode,
         c.productionOrder,
         c.productName,
@@ -283,9 +318,9 @@ export function ProductionView({
         c.palletNumber,
         c.operator,
         c.productionDate,
-      ].some((f) => f.toLowerCase().includes(q))
-    );
-  }, [cards, searchQuery]);
+      ].some((f) => f.toLowerCase().includes(q));
+    });
+  }, [cards, searchQuery, cardStatusFilter, cardShiftFilter]);
 
   return (
     <div className="space-y-6 animate-surface-enter">
@@ -379,32 +414,107 @@ export function ProductionView({
           ) : (
             <div className="space-y-6">
               <section className="rounded-xl border border-slate-200 bg-white p-6">
-                <div className="mb-4 flex flex-col justify-between gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
-                  <div>
-                    <h2 className="font-display text-base font-bold text-slate-900">
-                      {t(
-                        'طلب تصنيع منتج (للقراءة فقط)',
-                        'Manufacturing Order (Read-only)'
-                      )}
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      {t(
-                        'اختر أمر الشغل المعتمد من المخازن لمراجعة مواصفاته قبل إصدار الكارت',
-                        'Select an approved order to inspect its locked specs'
-                      )}
-                    </p>
+                <div className="mb-4 space-y-3 border-b border-slate-100 pb-4">
+                  <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                    <div>
+                      <h2 className="font-display text-base font-bold text-slate-900">
+                        {t(
+                          'طلب تصنيع منتج (للقراءة فقط)',
+                          'Manufacturing Order (Read-only)'
+                        )}
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        {t(
+                          'ابحث أو فلتر أوامر الشغل المعتمدة من المخازن ثم اختر الأمر المطلوب',
+                          'Search or filter approved orders, then select one to inspect its locked specs'
+                        )}
+                      </p>
+                    </div>
+                    {(orderFilterQuery || orderStatusFilter !== 'ALL') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOrderFilterQuery('');
+                          setOrderStatusFilter('ALL');
+                        }}
+                        className="self-start text-xs font-semibold text-[#9B2226] hover:underline sm:self-auto cursor-pointer"
+                      >
+                        {t('مسح فلتر الأوامر', 'Clear order filter')}
+                      </button>
+                    )}
                   </div>
-                  <select
-                    value={selectedOrder?.id || ''}
-                    onChange={(e) => handleSelectOrder(e.target.value)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm font-semibold text-slate-900 outline-none focus:border-[#9B2226]"
-                  >
-                    {approvedOrders.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.productionOrder} — {o.productName}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12">
+                    <div className="relative md:col-span-4">
+                      <Search
+                        className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 ${
+                          isAr ? 'right-3' : 'left-3'
+                        }`}
+                      />
+                      <input
+                        type="search"
+                        value={orderFilterQuery}
+                        onChange={(e) => setOrderFilterQuery(e.target.value)}
+                        placeholder={t(
+                          'بحث برقم الأمر أو المنتج أو الماكينة...',
+                          'Filter by order no., product or machine...'
+                        )}
+                        className={`w-full rounded-lg border border-slate-300 bg-white py-2 text-sm text-slate-900 outline-none focus:border-[#9B2226] ${
+                          isAr ? 'pl-3 pr-9' : 'pl-9 pr-3'
+                        }`}
+                      />
+                    </div>
+                    <div className="md:col-span-3">
+                      <select
+                        value={orderStatusFilter}
+                        onChange={(e) =>
+                          setOrderStatusFilter(
+                            e.target.value as
+                              | 'ALL'
+                              | 'WAREHOUSE_APPROVED'
+                              | 'IN_PRODUCTION'
+                          )
+                        }
+                        aria-label={t('فلتر حالة أمر التشغيل', 'Filter order status')}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#9B2226]"
+                      >
+                        <option value="ALL">
+                          {t(
+                            `كل الأوامر المعتمدة (${approvedOrders.length})`,
+                            `All Approved Orders (${approvedOrders.length})`
+                          )}
+                        </option>
+                        <option value="WAREHOUSE_APPROVED">
+                          {t('معتمد من المخازن (جديد)', 'WH Approved (New)')}
+                        </option>
+                        <option value="IN_PRODUCTION">
+                          {t('قيد الإنتاج', 'In Production')}
+                        </option>
+                      </select>
+                    </div>
+                    <div className="md:col-span-5">
+                      <select
+                        value={selectedOrder?.id || ''}
+                        onChange={(e) => handleSelectOrder(e.target.value)}
+                        disabled={filteredApprovedOrders.length === 0}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm font-semibold text-slate-900 outline-none focus:border-[#9B2226] disabled:opacity-60"
+                      >
+                        {filteredApprovedOrders.length === 0 ? (
+                          <option value="">
+                            {t(
+                              'لا توجد أوامر مطابقة للفلتر',
+                              'No orders match filter'
+                            )}
+                          </option>
+                        ) : (
+                          filteredApprovedOrders.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {o.productionOrder} — {o.productName}
+                            </option>
+                          ))
+                        )}
+                      </select>
+                    </div>
+                  </div>
                 </div>
 
                 {selectedOrder && (
@@ -595,28 +705,87 @@ export function ProductionView({
           )}
 
           <section className="rounded-xl border border-slate-200 bg-white">
-            <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center">
-              <h2 className="font-display text-base font-bold text-slate-900">
-                {t(
-                  `كروت المنتج الصادرة (${filteredCards.length})`,
-                  `Issued Product Cards (${filteredCards.length})`
+            <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="font-display text-base font-bold text-slate-900">
+                  {t(
+                    `كروت المنتج الصادرة (${filteredCards.length})`,
+                    `Issued Product Cards (${filteredCards.length})`
+                  )}
+                </h2>
+                {(searchQuery ||
+                  cardStatusFilter !== 'ALL' ||
+                  cardShiftFilter !== 'ALL') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setCardStatusFilter('ALL');
+                      setCardShiftFilter('ALL');
+                    }}
+                    className="text-xs font-semibold text-[#9B2226] hover:underline cursor-pointer"
+                  >
+                    {t('مسح الفلاتر', 'Clear filters')}
+                  </button>
                 )}
-              </h2>
-              <div className="relative sm:w-72">
-                <Search
-                  className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 ${
-                    isAr ? 'right-3' : 'left-3'
-                  }`}
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t('بحث بأي بند...', 'Search any field...')}
-                  className={`w-full rounded-lg border border-slate-300 bg-white py-1.5 text-sm outline-none focus:border-[#9B2226] ${
-                    isAr ? 'pl-3 pr-9' : 'pl-9 pr-3'
-                  }`}
-                />
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:items-center">
+                <div className="relative lg:w-64">
+                  <Search
+                    className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 ${
+                      isAr ? 'right-3' : 'left-3'
+                    }`}
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={t('بحث بأي بند...', 'Search any field...')}
+                    className={`w-full rounded-lg border border-slate-300 bg-white py-1.5 text-sm outline-none focus:border-[#9B2226] ${
+                      isAr ? 'pl-3 pr-9' : 'pl-9 pr-3'
+                    }`}
+                  />
+                </div>
+                <select
+                  value={cardStatusFilter}
+                  onChange={(e) =>
+                    setCardStatusFilter(
+                      e.target.value as 'ALL' | ProductCard['qcStatus']
+                    )
+                  }
+                  aria-label={t('فلتر قرار الجودة', 'Filter by QC status')}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-[#9B2226]"
+                >
+                  <option value="ALL">
+                    {t('كل الحالات', 'All Statuses')}
+                  </option>
+                  <option value="PENDING">
+                    {t('بانتظار الجودة', 'Pending QC')}
+                  </option>
+                  <option value="APPROVED">
+                    {t('Approved — موافقة', 'Approved')}
+                  </option>
+                  <option value="SORT">{t('Sort — فرز', 'Sort')}</option>
+                  <option value="SCRAP">{t('Scrap — تكسير', 'Scrap')}</option>
+                  <option value="REJECTED">
+                    {t('Rejected — مرفوض', 'Rejected')}
+                  </option>
+                </select>
+                <select
+                  value={cardShiftFilter}
+                  onChange={(e) =>
+                    setCardShiftFilter(e.target.value as 'ALL' | ShiftCode)
+                  }
+                  aria-label={t('فلتر الوردية', 'Filter by shift')}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-[#9B2226]"
+                >
+                  <option value="ALL">
+                    {t('كل الورديات', 'All Shifts')}
+                  </option>
+                  <option value="A">{t('الوردية A', 'Shift A')}</option>
+                  <option value="B">{t('الوردية B', 'Shift B')}</option>
+                  <option value="C">{t('الوردية C', 'Shift C')}</option>
+                </select>
               </div>
             </div>
             <div className="overflow-x-auto">

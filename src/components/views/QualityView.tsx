@@ -1,5 +1,12 @@
-import { useState } from 'react';
-import { Check, Printer, ShieldCheck, TriangleAlert, XCircle } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import {
+  Check,
+  Printer,
+  Search,
+  ShieldCheck,
+  TriangleAlert,
+  XCircle,
+} from 'lucide-react';
 import {
   isQuarantineQcStatus,
   PalletQcStatus,
@@ -46,16 +53,47 @@ export function QualityView({
   onPreviewCard,
   onNotify,
 }: QualityViewProps) {
-  const { t, shiftLabel, qcStatusLabel } = usePreferences();
+  const { t, isAr, shiftLabel, qcStatusLabel } = usePreferences();
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [decision, setDecision] = useState<'APPROVED' | 'SORT' | 'SCRAP'>('APPROVED');
   const [qcStamp, setQcStamp] = useState('');
   const [qcControllerName, setQcControllerName] = useState('');
   const [notes, setNotes] = useState('');
+  const [reviewedSearch, setReviewedSearch] = useState('');
+  const [reviewedStatusFilter, setReviewedStatusFilter] = useState<
+    'ALL' | 'APPROVED' | 'SORT' | 'SCRAP' | 'REJECTED'
+  >('ALL');
   const [processing, setProcessing] = useState(false);
 
   const pendingCards = cards.filter((c) => c.qcStatus === 'PENDING');
-  const reviewedCards = cards.filter((c) => c.qcStatus !== 'PENDING');
+  const reviewedCards = useMemo(
+    () => cards.filter((c) => c.qcStatus !== 'PENDING'),
+    [cards]
+  );
+  const filteredReviewedCards = useMemo(() => {
+    const q = reviewedSearch.trim().toLowerCase();
+    return reviewedCards.filter((card) => {
+      if (
+        reviewedStatusFilter !== 'ALL' &&
+        card.qcStatus !== reviewedStatusFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return [
+        card.barcode,
+        card.productionOrder,
+        card.productName,
+        card.palletNumber,
+        card.batchNo,
+        card.operator,
+        card.qcStamp || '',
+        card.qcControllerName || '',
+        card.qcRejectReason || '',
+        card.qcNotes || '',
+      ].some((f) => f.toLowerCase().includes(q));
+    });
+  }, [reviewedCards, reviewedSearch, reviewedStatusFilter]);
   const quarantineReceiptRequests = cards.filter(
     (c) =>
       isQuarantineQcStatus(c.qcStatus) &&
@@ -578,13 +616,75 @@ export function QualityView({
 
       {reviewedCards.length > 0 && (
         <section className="rounded-xl border border-slate-200 bg-white">
-          <div className="border-b border-slate-200 px-5 py-3.5">
-            <h2 className="font-display text-sm font-bold text-slate-900">
-              {t(
-                `سجل الكروت المفحوصة (${reviewedCards.length})`,
-                `Inspected Cards Log (${reviewedCards.length})`
+          <div className="flex flex-col justify-between gap-3 border-b border-slate-200 px-5 py-3.5 lg:flex-row lg:items-center">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="font-display text-sm font-bold text-slate-900">
+                {t(
+                  `سجل الكروت المفحوصة (${filteredReviewedCards.length})`,
+                  `Inspected Cards Log (${filteredReviewedCards.length})`
+                )}
+              </h2>
+              {(reviewedSearch || reviewedStatusFilter !== 'ALL') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReviewedSearch('');
+                    setReviewedStatusFilter('ALL');
+                  }}
+                  className="text-xs font-semibold text-[#9B2226] hover:underline cursor-pointer"
+                >
+                  {t('مسح الفلاتر', 'Clear filters')}
+                </button>
               )}
-            </h2>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative sm:w-72">
+                <Search
+                  className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 ${
+                    isAr ? 'right-3' : 'left-3'
+                  }`}
+                />
+                <input
+                  type="search"
+                  value={reviewedSearch}
+                  onChange={(e) => setReviewedSearch(e.target.value)}
+                  placeholder={t(
+                    'بحث بالباركود، الأمر، المنتج، البالتة أو مراقب الجودة...',
+                    'Search barcode, order, product, pallet or controller...'
+                  )}
+                  className={`w-full rounded-lg border border-slate-300 bg-white py-1.5 text-sm outline-none focus:border-[#9B2226] ${
+                    isAr ? 'pl-3 pr-9' : 'pl-9 pr-3'
+                  }`}
+                />
+              </div>
+              <select
+                value={reviewedStatusFilter}
+                onChange={(e) =>
+                  setReviewedStatusFilter(
+                    e.target.value as
+                      | 'ALL'
+                      | 'APPROVED'
+                      | 'SORT'
+                      | 'SCRAP'
+                      | 'REJECTED'
+                  )
+                }
+                aria-label={t('فلتر حالة الكارت', 'Filter by card status')}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-[#9B2226]"
+              >
+                <option value="ALL">
+                  {t('كل الحالات', 'All Statuses')}
+                </option>
+                <option value="APPROVED">
+                  {t('Approved — موافقة', 'Approved')}
+                </option>
+                <option value="SORT">{t('Sort — فرز', 'Sort')}</option>
+                <option value="SCRAP">{t('Scrap — تكسير', 'Scrap')}</option>
+                <option value="REJECTED">
+                  {t('Rejected — مرفوض', 'Rejected')}
+                </option>
+              </select>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-start text-xs">
@@ -601,7 +701,20 @@ export function QualityView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {reviewedCards.map((card) => {
+                {filteredReviewedCards.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={8}
+                      className="px-4 py-10 text-center text-sm text-slate-500"
+                    >
+                      {t(
+                        'لا توجد كروت مفحوصة مطابقة للبحث أو الفلتر الحالي.',
+                        'No inspected cards match the current search or filter.'
+                      )}
+                    </td>
+                  </tr>
+                ) : (
+                filteredReviewedCards.map((card) => {
                   const rawStamp = (card.qcStamp || '').trim();
                   const cleanStamp =
                     rawStamp === 'مستخدم 1 (أساسي)' ||
@@ -647,7 +760,8 @@ export function QualityView({
                     </td>
                   </tr>
                   );
-                })}
+                })
+                )}
               </tbody>
             </table>
           </div>
