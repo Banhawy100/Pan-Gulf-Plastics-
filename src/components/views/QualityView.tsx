@@ -8,6 +8,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  getEffectiveQcStatus,
   isQuarantineQcStatus,
   PalletQcStatus,
   ProductCard,
@@ -75,7 +76,7 @@ export function QualityView({
     return reviewedCards.filter((card) => {
       if (
         reviewedStatusFilter !== 'ALL' &&
-        card.qcStatus !== reviewedStatusFilter
+        getEffectiveQcStatus(card) !== reviewedStatusFilter
       ) {
         return false;
       }
@@ -737,10 +738,10 @@ export function QualityView({
                     </td>
                     <td
                       className={`px-4 py-2.5 font-bold whitespace-nowrap ${qcStatusTextColor(
-                        card.qcStatus
+                        getEffectiveQcStatus(card)
                       )}`}
                     >
-                      {qcStatusLabel(card.qcStatus)}
+                      {qcStatusLabel(getEffectiveQcStatus(card))}
                     </td>
                     <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">
                       {cleanStamp || '—'}

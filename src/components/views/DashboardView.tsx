@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {
   DepartmentId,
+  getEffectiveQcStatus,
   isQuarantineQcStatus,
   ProductCard,
   ProductionOrder,
@@ -475,20 +476,25 @@ export function DashboardView({
                       <td className="px-4 py-3 font-mono tabular-nums text-slate-700 whitespace-nowrap">
                         {card.palletNumber}
                       </td>
-                      <td
-                        className={`px-4 py-3 font-semibold whitespace-nowrap ${
-                          card.qcStatus === 'APPROVED'
-                            ? 'text-emerald-700'
-                            : card.qcStatus === 'SORT'
-                              ? 'text-amber-700'
-                              : card.qcStatus === 'SCRAP' ||
-                                  card.qcStatus === 'REJECTED'
-                                ? 'text-red-700'
-                                : 'text-slate-500'
-                        }`}
-                      >
-                        {qcStatusLabel(card.qcStatus)}
-                      </td>
+                      {(() => {
+                        const effectiveStatus = getEffectiveQcStatus(card);
+                        return (
+                          <td
+                            className={`px-4 py-3 font-semibold whitespace-nowrap ${
+                              effectiveStatus === 'APPROVED'
+                                ? 'text-emerald-700'
+                                : effectiveStatus === 'SORT'
+                                  ? 'text-amber-700'
+                                  : effectiveStatus === 'SCRAP' ||
+                                      effectiveStatus === 'REJECTED'
+                                    ? 'text-red-700'
+                                    : 'text-slate-500'
+                            }`}
+                          >
+                            {qcStatusLabel(effectiveStatus)}
+                          </td>
+                        );
+                      })()}
                       <td className="px-4 py-3 whitespace-nowrap">
                         <button
                           type="button"

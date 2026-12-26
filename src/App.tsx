@@ -21,6 +21,7 @@ import {
   DEPARTMENT_LABELS,
   DepartmentAuth,
   DepartmentId,
+  getEffectiveQcStatus,
   isQuarantineQcStatus,
   ProductCard,
   ProductionOrder,
@@ -110,14 +111,40 @@ export default function App() {
   const reloadAll = useCallback(async () => {
     try {
       const data = await initializeAndLoadAll();
-      // Normalize any legacy pallets sent to crushing before qcStatus was updated to SCRAP
+      // Build latest disposition per barcode from audit log (newest first) to fix any legacy records
+      const latestScrapBarcodes = new Set<string>();
+      const seenDispositionBarcodes = new Set<string>();
+      for (const entry of data.auditLog) {
+        if (!entry.entityRef || seenDispositionBarcodes.has(entry.entityRef)) {
+          continue;
+        }
+        if (entry.action.includes('إعادة تشغيل بالتة من المحجوزات')) {
+          seenDispositionBarcodes.add(entry.entityRef);
+        } else if (
+          entry.action.includes('تحويل بالتة للتكسير') ||
+          entry.action.includes('استلام بالتة من المحجوزات للتكسير')
+        ) {
+          seenDispositionBarcodes.add(entry.entityRef);
+          latestScrapBarcodes.add(entry.entityRef);
+        }
+      }
       const normalizedCards = await Promise.all(
         data.cards.map(async (c) => {
+          const isScrapByLog =
+            latestScrapBarcodes.has(c.barcode) &&
+            c.quarantineDisposition !== 'REWORK';
+          const effective = getEffectiveQcStatus(c);
+          const shouldBeScrap = effective === 'SCRAP' || isScrapByLog;
           if (
-            c.quarantineDisposition === 'SCRAP_SENT' &&
-            c.qcStatus !== 'SCRAP'
+            shouldBeScrap &&
+            (c.qcStatus !== 'SCRAP' ||
+              c.quarantineDisposition !== 'SCRAP_SENT')
           ) {
-            const fixed: ProductCard = { ...c, qcStatus: 'SCRAP' };
+            const fixed: ProductCard = {
+              ...c,
+              qcStatus: 'SCRAP',
+              quarantineDisposition: 'SCRAP_SENT',
+            };
             await saveCard(fixed);
             return fixed;
           }
@@ -643,6 +670,8 @@ export default function App() {
     const now = new Date().toISOString();
     const updated: ProductCard = {
       ...card,
+      qcStatus: 'SCRAP',
+      quarantineDisposition: 'SCRAP_SENT',
       scrapReceivedByProduction: true,
       scrapReceivedByProductionBy: actorName('production'),
       scrapReceivedByProductionAt: now,

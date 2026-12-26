@@ -9,6 +9,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import {
+  getEffectiveQcStatus,
   isQuarantineQcStatus,
   OperatorItem,
   ProductCard,
@@ -311,7 +312,10 @@ export function ProductionView({
   const filteredCards = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return cards.filter((c) => {
-      if (cardStatusFilter !== 'ALL' && c.qcStatus !== cardStatusFilter) {
+      if (
+        cardStatusFilter !== 'ALL' &&
+        getEffectiveQcStatus(c) !== cardStatusFilter
+      ) {
         return false;
       }
       if (cardShiftFilter !== 'ALL' && c.shift !== cardShiftFilter) {
@@ -875,20 +879,25 @@ export function ProductionView({
                           {card.barcode}
                         </td>
                         <td className="px-3.5 py-3 whitespace-nowrap">
-                          <span
-                            className={`font-semibold ${
-                              card.qcStatus === 'APPROVED'
-                                ? 'text-emerald-700'
-                                : card.qcStatus === 'SORT'
-                                  ? 'text-amber-700'
-                                  : card.qcStatus === 'SCRAP' ||
-                                      card.qcStatus === 'REJECTED'
-                                    ? 'text-red-700'
-                                    : 'text-slate-500'
-                            }`}
-                          >
-                            {qcStatusLabel(card.qcStatus)}
-                          </span>
+                          {(() => {
+                            const effectiveStatus = getEffectiveQcStatus(card);
+                            return (
+                              <span
+                                className={`font-semibold ${
+                                  effectiveStatus === 'APPROVED'
+                                    ? 'text-emerald-700'
+                                    : effectiveStatus === 'SORT'
+                                      ? 'text-amber-700'
+                                      : effectiveStatus === 'SCRAP' ||
+                                          effectiveStatus === 'REJECTED'
+                                        ? 'text-red-700'
+                                        : 'text-slate-500'
+                                }`}
+                              >
+                                {qcStatusLabel(effectiveStatus)}
+                              </span>
+                            );
+                          })()}
                         </td>
                         <td className="px-3.5 py-3 whitespace-nowrap">
                           <button
@@ -1136,7 +1145,7 @@ export function ProductionView({
                     {quarantineMovedList.map((card) => (
                       <tr key={card.id}>
                         <td className="px-4 py-2.5 font-semibold text-slate-800">
-                          {qcStatusLabel(card.qcStatus)}
+                          {qcStatusLabel(getEffectiveQcStatus(card))}
                         </td>
                         <td className="px-4 py-2.5 font-mono text-slate-900">
                           {card.barcode}
@@ -1154,7 +1163,8 @@ export function ProductionView({
                           {formatDateTime(card.quarantineMovedAt)}
                         </td>
                         <td className="px-4 py-2.5 whitespace-nowrap">
-                          {card.quarantineDisposition === 'SCRAP_SENT' ? (
+                          {card.quarantineDisposition === 'SCRAP_SENT' ||
+                          card.scrapReceivedByProduction ? (
                             card.scrapReceivedByProduction ? (
                               <span className="font-bold text-red-700">
                                 {t(

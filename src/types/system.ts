@@ -32,6 +32,22 @@ export function isQuarantineQcStatus(status: PalletQcStatus): boolean {
   return status === 'SORT' || status === 'SCRAP' || status === 'REJECTED';
 }
 
+/** Returns SCRAP when a pallet has been sent to or received for crushing. */
+export function getEffectiveQcStatus(
+  card: Pick<
+    ProductCard,
+    'qcStatus' | 'quarantineDisposition' | 'scrapReceivedByProduction'
+  >
+): PalletQcStatus {
+  if (
+    card.quarantineDisposition === 'SCRAP_SENT' ||
+    Boolean(card.scrapReceivedByProduction)
+  ) {
+    return 'SCRAP';
+  }
+  return card.qcStatus;
+}
+
 export type ShiftCode = 'A' | 'B' | 'C';
 
 export interface ProductionOrder {

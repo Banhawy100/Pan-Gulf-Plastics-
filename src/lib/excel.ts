@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import {
   CatalogItem,
+  getEffectiveQcStatus,
   ProductCard,
   QC_STATUS_META,
   SHIFT_LABELS,
@@ -174,8 +175,10 @@ export async function parseCatalogExcel(file: File): Promise<CatalogItem[]> {
 
 export function exportRecallCardsExcel(cards: ProductCard[], filename = 'استدعاء_كروت_المنتج_PanGulf.xlsx') {
   const rows = cards.map((card) => {
-    const effectiveQcStatus =
-      card.quarantineDisposition === 'SCRAP_SENT' ? 'SCRAP' : card.qcStatus;
+    const effectiveQcStatus = getEffectiveQcStatus(card);
+    const isScrapDispatched =
+      card.quarantineDisposition === 'SCRAP_SENT' ||
+      Boolean(card.scrapReceivedByProduction);
     const logisticStatus =
       effectiveQcStatus === 'APPROVED'
         ? card.deliveredToCustomer
@@ -183,7 +186,7 @@ export function exportRecallCardsExcel(cards: ProductCard[], filename = 'است�
           : card.warehouseReceived
             ? 'تم السحب للمخزن'
             : 'بانتظار السحب للمخزن'
-        : card.quarantineDisposition === 'SCRAP_SENT'
+        : isScrapDispatched
           ? card.scrapReceivedByProduction
             ? 'تم التسليم للإنتاج للتكسير'
             : 'تم التحويل للتكسير — بانتظار استلام الإنتاج'

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FileDown, Printer, Search } from 'lucide-react';
 import {
+  getEffectiveQcStatus,
   PalletQcStatus,
   ProductCard,
   QC_STATUS_META,
@@ -35,7 +36,8 @@ export function RecallView({
   const filteredCards = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return cards.filter((card) => {
-      if (statusFilter !== 'ALL' && card.qcStatus !== statusFilter) return false;
+      const effectiveStatus = getEffectiveQcStatus(card);
+      if (statusFilter !== 'ALL' && effectiveStatus !== statusFilter) return false;
       if (shiftFilter !== 'ALL' && card.shift !== shiftFilter) return false;
       if (!q) return true;
       return [
@@ -55,13 +57,14 @@ export function RecallView({
         card.palletNumber,
         String(card.palletQty),
         card.operator,
-        QC_STATUS_META[card.qcStatus].ar,
-        QC_STATUS_META[card.qcStatus].en,
+        QC_STATUS_META[effectiveStatus].ar,
+        QC_STATUS_META[effectiveStatus].en,
         card.deliveredToCustomer
           ? 'لدى العميل'
           : card.warehouseReceived
             ? 'تم السحب للمخزن'
-            : card.quarantineDisposition === 'SCRAP_SENT'
+            : card.quarantineDisposition === 'SCRAP_SENT' ||
+                card.scrapReceivedByProduction
               ? card.scrapReceivedByProduction
                 ? 'تم التسليم للإنتاج للتكسير'
                 : 'تم التحويل للتكسير بانتظار استلام الإنتاج'
@@ -70,7 +73,8 @@ export function RecallView({
           ? 'At Customer'
           : card.warehouseReceived
             ? 'Received in warehouse'
-            : card.quarantineDisposition === 'SCRAP_SENT'
+            : card.quarantineDisposition === 'SCRAP_SENT' ||
+                card.scrapReceivedByProduction
               ? card.scrapReceivedByProduction
                 ? 'Received by Production for crushing'
                 : 'Sent to crushing awaiting Production receipt'
@@ -270,14 +274,18 @@ export function RecallView({
                 </tr>
               ) : (
                 paginatedCards.map((card) => {
+                  const effectiveStatus = getEffectiveQcStatus(card);
+                  const isScrapDispatched =
+                    card.quarantineDisposition === 'SCRAP_SENT' ||
+                    Boolean(card.scrapReceivedByProduction);
                   const logisticNote =
-                    card.qcStatus === 'APPROVED'
+                    effectiveStatus === 'APPROVED'
                       ? card.deliveredToCustomer
                         ? t('لدى العميل', 'At Customer')
                         : card.warehouseReceived
                           ? t('تم السحب للمخزن', 'Received in warehouse')
                           : t('بانتظار السحب للمخزن', 'Awaiting warehouse pickup')
-                      : card.quarantineDisposition === 'SCRAP_SENT'
+                      : isScrapDispatched
                         ? card.scrapReceivedByProduction
                           ? t(
                               'تم التسليم للإنتاج للتكسير',
@@ -287,9 +295,9 @@ export function RecallView({
                               'تم التحويل للتكسير — بانتظار استلام الإنتاج',
                               'Sent to crushing — awaiting Production receipt'
                             )
-                        : card.qcStatus === 'SORT' ||
-                            card.qcStatus === 'SCRAP' ||
-                            card.qcStatus === 'REJECTED'
+                        : effectiveStatus === 'SORT' ||
+                            effectiveStatus === 'SCRAP' ||
+                            effectiveStatus === 'REJECTED'
                           ? card.quarantineReceived
                             ? t('تم الاستلام بمنطقة المحجوزات', 'Received in quarantine')
                             : card.quarantineMoved
@@ -349,17 +357,17 @@ export function RecallView({
                       </td>
                       <td
                         className={`px-3 py-2.5 font-bold whitespace-nowrap ${
-                          card.qcStatus === 'APPROVED'
+                          effectiveStatus === 'APPROVED'
                             ? 'text-emerald-700'
-                            : card.qcStatus === 'SORT'
+                            : effectiveStatus === 'SORT'
                               ? 'text-amber-700'
-                              : card.qcStatus === 'SCRAP' ||
-                                  card.qcStatus === 'REJECTED'
+                              : effectiveStatus === 'SCRAP' ||
+                                  effectiveStatus === 'REJECTED'
                                 ? 'text-red-700'
                                 : 'text-slate-500'
                         }`}
                       >
-                        {qcStatusLabel(card.qcStatus)}
+                        {qcStatusLabel(effectiveStatus)}
                       </td>
                       <td className="px-3 py-2.5 font-mono font-bold text-slate-900 whitespace-nowrap">
                         {card.barcode}
@@ -368,7 +376,7 @@ export function RecallView({
                         className={`px-3 py-2.5 whitespace-nowrap ${
                           card.deliveredToCustomer
                             ? 'font-bold text-blue-700'
-                            : card.quarantineDisposition === 'SCRAP_SENT'
+                            : isScrapDispatched
                               ? card.scrapReceivedByProduction
                                 ? 'font-bold text-red-700'
                                 : 'font-semibold text-amber-700'

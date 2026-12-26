@@ -1,7 +1,12 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, X } from 'lucide-react';
-import { ProductCard, QC_STATUS_META, SHIFT_LABELS } from '../types/system';
+import {
+  getEffectiveQcStatus,
+  ProductCard,
+  QC_STATUS_META,
+  SHIFT_LABELS,
+} from '../types/system';
 import { usePreferences } from '../lib/i18n';
 import { BarcodeSvg } from './BarcodeSvg';
 
@@ -14,13 +19,14 @@ export function ProductCardSheet({
   card,
   printableId = 'printable-product-card',
 }: ProductCardSheetProps) {
-  const statusMeta = QC_STATUS_META[card.qcStatus];
+  const effectiveStatus = getEffectiveQcStatus(card);
+  const statusMeta = QC_STATUS_META[effectiveStatus];
   const statusColorClass =
-    card.qcStatus === 'APPROVED'
+    effectiveStatus === 'APPROVED'
       ? 'text-emerald-800 bg-emerald-50'
-      : card.qcStatus === 'SORT'
+      : effectiveStatus === 'SORT'
         ? 'text-amber-800 bg-amber-50'
-        : card.qcStatus === 'SCRAP' || card.qcStatus === 'REJECTED'
+        : effectiveStatus === 'SCRAP' || effectiveStatus === 'REJECTED'
           ? 'text-red-800 bg-red-50'
           : 'text-slate-700 bg-white';
 
