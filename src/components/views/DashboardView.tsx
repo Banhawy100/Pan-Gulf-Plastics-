@@ -171,6 +171,8 @@ export function DashboardView({
 
       {/* Attention alerts strip */}
       {(quarantineAwaitingReceipt.length > 0 ||
+        quarantinePending.length > 0 ||
+        scrapPickupPending.length > 0 ||
         approvedAwaitingWarehouse.length > 0) && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {approvedAwaitingWarehouse.length > 0 && (

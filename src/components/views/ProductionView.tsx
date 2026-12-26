@@ -240,6 +240,7 @@ export function ProductionView({
   };
 
   const handleConfirmQuarantine = async (card: ProductCard) => {
+    const reason = (card.qcRejectReason || card.qcNotes || '').trim();
     await onMoveQuarantine(card);
     onNotify(
       'success',
@@ -248,13 +249,14 @@ export function ProductionView({
         'Quarantine receipt request sent to Quality'
       ),
       t(
-        `البالتة ${card.palletNumber} (${QC_STATUS_META[card.qcStatus].ar}) — سيظهر الآن إشعار لقسم الجودة لتأكيد الاستلام وإضافتها في منطقة المحجوزات.`,
-        `Pallet ${card.palletNumber} (${QC_STATUS_META[card.qcStatus].en}) — Quality has been notified to confirm receipt.`
+        `البالتة ${card.palletNumber} (${QC_STATUS_META[card.qcStatus].ar})${reason ? ` — سبب الرفض: ${reason}` : ''} — سيظهر الآن إشعار لقسم الجودة لتأكيد الاستلام وإضافتها في منطقة المحجوزات.`,
+        `Pallet ${card.palletNumber} (${QC_STATUS_META[card.qcStatus].en})${reason ? ` — Reason: ${reason}` : ''} — Quality has been notified to confirm receipt.`
       )
     );
   };
 
   const handleConfirmReceiveScrap = async (card: ProductCard) => {
+    const reason = (card.qcRejectReason || card.qcNotes || '').trim();
     await onReceiveScrap(card);
     onNotify(
       'success',
@@ -263,8 +265,8 @@ export function ProductionView({
         'Pallet received for crushing'
       ),
       t(
-        `تم توثيق استلام البالتة رقم ${card.palletNumber} (${card.barcode}) من منطقة المحجوزات للتكسير.`,
-        `Pallet ${card.palletNumber} (${card.barcode}) picked up from Quarantine for crushing.`
+        `تم توثيق استلام البالتة رقم ${card.palletNumber} (${card.barcode})${reason ? ` — سبب الرفض: ${reason}` : ''} للتكسير.`,
+        `Pallet ${card.palletNumber} (${card.barcode})${reason ? ` — Reason: ${reason}` : ''} picked up for crushing.`
       )
     );
   };
@@ -734,6 +736,7 @@ export function ProductionView({
                       <th className="px-4 py-3 text-start font-semibold">{t('اسم المنتج', 'Product Name')}</th>
                       <th className="px-4 py-3 text-start font-semibold">{t('البالتة', 'Pallet')}</th>
                       <th className="px-4 py-3 text-end font-semibold">{t('الكمية', 'Qty')}</th>
+                      <th className="px-4 py-3 text-start font-semibold">{t('سبب الرفض', 'Rejection Reason')}</th>
                       <th className="px-4 py-3 text-start font-semibold">{t('إجراء', 'Action')}</th>
                     </tr>
                   </thead>
@@ -754,6 +757,9 @@ export function ProductionView({
                         </td>
                         <td className="px-4 py-3 text-end font-mono tabular-nums font-semibold text-slate-900">
                           {card.palletQty.toLocaleString('en-US')}
+                        </td>
+                        <td className="px-4 py-3 text-red-700 font-medium max-w-[240px] whitespace-normal break-words">
+                          {card.qcRejectReason || card.qcNotes || '—'}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="flex items-center gap-2">
@@ -822,7 +828,7 @@ export function ProductionView({
                       <th className="px-4 py-3 text-start font-semibold">{t('اسم المنتج', 'Product Name')}</th>
                       <th className="px-4 py-3 text-start font-semibold">{t('البالتة', 'Pallet')}</th>
                       <th className="px-4 py-3 text-end font-semibold">{t('الكمية', 'Qty')}</th>
-                      <th className="px-4 py-3 text-start font-semibold">{t('ملاحظات الجودة', 'QC Notes')}</th>
+                      <th className="px-4 py-3 text-start font-semibold">{t('سبب الرفض / ملاحظات الجودة', 'Rejection Reason / QC Notes')}</th>
                       <th className="px-4 py-3 text-start font-semibold">{t('إجراء', 'Action')}</th>
                     </tr>
                   </thead>
@@ -853,11 +859,19 @@ export function ProductionView({
                         <td className="px-4 py-3 text-end font-mono tabular-nums font-semibold text-slate-900">
                           {card.palletQty.toLocaleString('en-US')}
                         </td>
-                        <td className="px-4 py-3 text-slate-600 max-w-[220px]">
-                          <p className="truncate">{card.qcNotes || '—'}</p>
+                        <td className="px-4 py-3 max-w-[260px] whitespace-normal break-words">
+                          <p
+                            className={
+                              card.qcRejectReason || card.qcNotes
+                                ? 'font-medium text-red-700'
+                                : 'text-slate-500'
+                            }
+                          >
+                            {card.qcRejectReason || card.qcNotes || '—'}
+                          </p>
                           {card.quarantineRejectReason && (
-                            <p className="mt-0.5 text-[11px] font-semibold text-red-700">
-                              {t('سبب رفض الاستلام:', 'Receipt rejected:')}{' '}
+                            <p className="mt-1 text-[11px] font-semibold text-red-800">
+                              {t('سبب رفض الاستلام بالمحجوزات:', 'Receipt rejected:')}{' '}
                               {card.quarantineRejectReason}
                             </p>
                           )}
@@ -910,6 +924,7 @@ export function ProductionView({
                       <th className="px-4 py-2.5 text-start font-semibold">{t('الحالة', 'Status')}</th>
                       <th className="px-4 py-2.5 text-start font-semibold">{t('الباركود', 'Barcode')}</th>
                       <th className="px-4 py-2.5 text-start font-semibold">{t('البالتة', 'Pallet')}</th>
+                      <th className="px-4 py-2.5 text-start font-semibold">{t('سبب الرفض', 'Rejection Reason')}</th>
                       <th className="px-4 py-2.5 text-start font-semibold">{t('مقدم الطلب', 'Requested By')}</th>
                       <th className="px-4 py-2.5 text-start font-semibold">{t('تاريخ الطلب', 'Date')}</th>
                       <th className="px-4 py-2.5 text-start font-semibold">{t('حالة استلام الجودة', 'QC Receipt')}</th>
@@ -926,6 +941,9 @@ export function ProductionView({
                         </td>
                         <td className="px-4 py-2.5 font-mono text-slate-700">
                           {card.palletNumber}
+                        </td>
+                        <td className="px-4 py-2.5 text-red-700 font-medium max-w-[240px] whitespace-normal break-words">
+                          {card.qcRejectReason || card.qcNotes || '—'}
                         </td>
                         <td className="px-4 py-2.5 text-slate-700">
                           {card.quarantineMovedBy || '—'}

@@ -104,6 +104,7 @@ export function QualityView({
 
   const handleQuickConfirmReceipt = async (card: ProductCard) => {
     if (!onApproveQuarantineReceipt) return;
+    const reason = (card.qcRejectReason || card.qcNotes || '').trim();
     setProcessing(true);
     try {
       await onApproveQuarantineReceipt(card, '');
@@ -114,8 +115,8 @@ export function QualityView({
           'Pallet confirmed and added to Quarantine Area'
         ),
         t(
-          `البالتة رقم ${card.palletNumber} (${card.barcode}) أصبحت الآن ضمن سجل منطقة المحجوزات.`,
-          `Pallet ${card.palletNumber} (${card.barcode}) is now in the Quarantine Area.`
+          `البالتة رقم ${card.palletNumber} (${card.barcode})${reason ? ` — سبب الرفض: ${reason}` : ''} أصبحت الآن ضمن سجل منطقة المحجوزات.`,
+          `Pallet ${card.palletNumber} (${card.barcode})${reason ? ` — Reason: ${reason}` : ''} is now in the Quarantine Area.`
         )
       );
     } finally {
@@ -214,6 +215,7 @@ export function QualityView({
                   <th className="px-3.5 py-2.5 text-start font-semibold">{t('اسم المنتج', 'Product Name')}</th>
                   <th className="px-3.5 py-2.5 text-start font-semibold">{t('البالتة', 'Pallet')}</th>
                   <th className="px-3.5 py-2.5 text-end font-semibold">{t('الكمية', 'Qty')}</th>
+                  <th className="px-3.5 py-2.5 text-start font-semibold">{t('سبب الرفض / الملاحظات', 'Rejection Reason / Notes')}</th>
                   <th className="px-3.5 py-2.5 text-start font-semibold">{t('إجراء', 'Action')}</th>
                 </tr>
               </thead>
@@ -234,6 +236,17 @@ export function QualityView({
                     <td className="px-3.5 py-2.5 font-mono text-slate-900">{card.palletNumber}</td>
                     <td className="px-3.5 py-2.5 text-end font-mono tabular-nums font-semibold text-slate-900">
                       {card.palletQty.toLocaleString('en-US')}
+                    </td>
+                    <td className="px-3.5 py-2.5 max-w-[260px] whitespace-normal break-words">
+                      <span
+                        className={
+                          card.qcRejectReason || card.qcNotes
+                            ? 'font-medium text-red-700'
+                            : 'text-slate-500'
+                        }
+                      >
+                        {card.qcRejectReason || card.qcNotes || '—'}
+                      </span>
                     </td>
                     <td className="px-3.5 py-2.5 whitespace-nowrap">
                       <div className="flex items-center gap-2">

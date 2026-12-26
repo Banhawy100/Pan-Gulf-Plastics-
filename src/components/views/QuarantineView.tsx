@@ -129,6 +129,7 @@ export function QuarantineView({
     setProcessingId(card.id);
     try {
       const notes = (rowNotes[card.id] || '').trim();
+      const reason = (card.qcRejectReason || card.qcNotes || '').trim();
       await onApproveQuarantineReceipt(card, notes);
       setRowNotes((prev) => {
         const next = { ...prev };
@@ -142,8 +143,8 @@ export function QuarantineView({
           'Pallet approved and received in Quarantine Area'
         ),
         t(
-          `البالتة رقم ${card.palletNumber} (${card.barcode}) — ${QC_STATUS_META[card.qcStatus].ar}.`,
-          `Pallet ${card.palletNumber} (${card.barcode}) — ${QC_STATUS_META[card.qcStatus].en}.`
+          `البالتة رقم ${card.palletNumber} (${card.barcode}) — ${QC_STATUS_META[card.qcStatus].ar}${reason ? ` · سبب الرفض: ${reason}` : ''}.`,
+          `Pallet ${card.palletNumber} (${card.barcode}) — ${QC_STATUS_META[card.qcStatus].en}${reason ? ` · Reason: ${reason}` : ''}.`
         )
       );
     } finally {
@@ -199,6 +200,7 @@ export function QuarantineView({
     }
     setProcessingId(card.id);
     try {
+      const reason = (card.qcRejectReason || card.qcNotes || '').trim();
       await onRework(card);
       onNotify(
         'success',
@@ -207,8 +209,8 @@ export function QuarantineView({
           'Warehouse notified: good pallet ready for pickup'
         ),
         t(
-          `البالتة رقم ${card.palletNumber} (${card.barcode}) — تمت إعادة تشغيلها وتحويلها للمخازن.`,
-          `Pallet ${card.palletNumber} (${card.barcode}) — reworked and sent to Warehouse.`
+          `البالتة رقم ${card.palletNumber} (${card.barcode})${reason ? ` — سبب الرفض السابق: ${reason}` : ''} — تمت إعادة تشغيلها وتحويلها للمخازن.`,
+          `Pallet ${card.palletNumber} (${card.barcode})${reason ? ` — Previous reason: ${reason}` : ''} — reworked and sent to Warehouse.`
         )
       );
     } finally {
@@ -223,6 +225,7 @@ export function QuarantineView({
     }
     setProcessingId(card.id);
     try {
+      const reason = (card.qcRejectReason || card.qcNotes || '').trim();
       await onSendToScrap(card);
       onNotify(
         'warning',
@@ -231,8 +234,8 @@ export function QuarantineView({
           'Production notified: pallet ready for crushing pickup'
         ),
         t(
-          `البالتة رقم ${card.palletNumber} (${card.barcode}) — تم تحويلها لقسم الإنتاج للتكسير.`,
-          `Pallet ${card.palletNumber} (${card.barcode}) — sent to Production for crushing.`
+          `البالتة رقم ${card.palletNumber} (${card.barcode})${reason ? ` — سبب الرفض: ${reason}` : ''} — تم تحويلها لقسم الإنتاج للتكسير.`,
+          `Pallet ${card.palletNumber} (${card.barcode})${reason ? ` — Reason: ${reason}` : ''} — sent to Production for crushing.`
         )
       );
     } finally {
@@ -454,10 +457,11 @@ export function QuarantineView({
                   <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('اسم المنتج', 'Product Name')}</th>
                   <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('البالتة', 'Pallet')}</th>
                   <th className="px-4 py-3 text-end font-semibold whitespace-nowrap">{t('الكمية', 'Qty')}</th>
+                  <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('سبب الرفض', 'Rejection Reason')}</th>
                   <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">{t('تحويل الإنتاج', 'Production Move')}</th>
                   <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">
                     {activeTab === 'pending'
-                      ? t('ملاحظات / سبب الرفض (للجودة)', 'Notes / Rejection Reason (QC)')
+                      ? t('ملاحظات / سبب رفض الاستلام (للجودة)', 'Notes / Receipt Rejection (QC)')
                       : t('بيانات الاستلام والملاحظات', 'Receipt Details & Notes')}
                   </th>
                   <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">
@@ -493,6 +497,17 @@ export function QuarantineView({
                     </td>
                     <td className="px-4 py-3 text-end font-mono tabular-nums font-semibold text-slate-900 whitespace-nowrap">
                       {card.palletQty.toLocaleString('en-US')}
+                    </td>
+                    <td className="px-4 py-3 max-w-[240px] whitespace-normal break-words">
+                      <span
+                        className={
+                          card.qcRejectReason || card.qcNotes
+                            ? 'font-medium text-red-700'
+                            : 'text-slate-500'
+                        }
+                      >
+                        {card.qcRejectReason || card.qcNotes || '—'}
+                      </span>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span
@@ -588,9 +603,9 @@ export function QuarantineView({
                               {formatDateTime(card.quarantineReceivedAt)}
                             </span>
                           </p>
-                          {(card.quarantineNotes || card.qcNotes) && (
+                          {card.quarantineNotes && (
                             <p className="mt-0.5 text-[11px] text-slate-600">
-                              {card.quarantineNotes || card.qcNotes}
+                              {card.quarantineNotes}
                             </p>
                           )}
                           {card.quarantineDisposition === 'SCRAP_SENT' && (
