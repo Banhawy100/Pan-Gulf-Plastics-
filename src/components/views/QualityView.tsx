@@ -15,9 +15,14 @@ interface QualityViewProps {
     card: ProductCard,
     decision: 'APPROVED' | 'SORT' | 'SCRAP',
     stamp: string,
-    notes: string
+    notes: string,
+    controllerName: string
   ) => Promise<void>;
-  onRejectQc: (card: ProductCard, reason: string) => Promise<void>;
+  onRejectQc: (
+    card: ProductCard,
+    reason: string,
+    controllerName: string
+  ) => Promise<void>;
   onApproveQuarantineReceipt?: (
     card: ProductCard,
     notes: string
@@ -33,7 +38,6 @@ interface QualityViewProps {
 
 export function QualityView({
   cards,
-  actorLabel,
   onDecideQc,
   onRejectQc,
   onApproveQuarantineReceipt,
@@ -44,7 +48,8 @@ export function QualityView({
   const { t, shiftLabel, qcStatusLabel } = usePreferences();
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [decision, setDecision] = useState<'APPROVED' | 'SORT' | 'SCRAP'>('APPROVED');
-  const [qcStamp, setQcStamp] = useState(actorLabel);
+  const [qcStamp, setQcStamp] = useState('');
+  const [qcControllerName, setQcControllerName] = useState('');
   const [notes, setNotes] = useState('');
   const [processing, setProcessing] = useState(false);
 
@@ -67,9 +72,12 @@ export function QualityView({
       await onDecideQc(
         activeCard,
         decision,
-        qcStamp.trim() || actorLabel,
-        notes.trim()
+        qcStamp.trim(),
+        notes.trim(),
+        qcControllerName.trim()
       );
+      setQcStamp('');
+      setQcControllerName('');
       setNotes('');
       const destination =
         decision === 'APPROVED'
@@ -130,7 +138,9 @@ export function QualityView({
     }
     setProcessing(true);
     try {
-      await onRejectQc(activeCard, notes.trim());
+      await onRejectQc(activeCard, notes.trim(), qcControllerName.trim());
+      setQcStamp('');
+      setQcControllerName('');
       setNotes('');
       onNotify(
         'warning',
@@ -458,16 +468,13 @@ export function QualityView({
                     })}
                   </div>
 
-                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <div>
                       <label
                         htmlFor="qc-stamp"
                         className="mb-1.5 block text-xs font-semibold text-slate-700"
                       >
-                        {t(
-                          'ختم الجودة / اسم المفتش (Q.C. Stamp)',
-                          'Q.C. Stamp / Inspector'
-                        )}
+                        {t('ختم الجودة (Q.C. Stamp)', 'Q.C. Stamp')}
                       </label>
                       <input
                         id="qc-stamp"
@@ -475,6 +482,25 @@ export function QualityView({
                         value={qcStamp}
                         onChange={(e) => setQcStamp(e.target.value)}
                         placeholder={t('مثال: QC-01', 'e.g. QC-01')}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#9B2226]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="qc-controller-name"
+                        className="mb-1.5 block text-xs font-semibold text-slate-700"
+                      >
+                        {t('اسم مراقب الجودة', 'Quality Controller Name')}
+                      </label>
+                      <input
+                        id="qc-controller-name"
+                        type="text"
+                        value={qcControllerName}
+                        onChange={(e) => setQcControllerName(e.target.value)}
+                        placeholder={t(
+                          'اكتب اسم مراقب الجودة...',
+                          'Enter controller name...'
+                        )}
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#9B2226]"
                       />
                     </div>
@@ -549,11 +575,21 @@ export function QualityView({
                   <th className="px-4 py-2.5 text-start font-semibold">{t('البالتة', 'Pallet')}</th>
                   <th className="px-4 py-2.5 text-start font-semibold">{t('حالة البالتة', 'QC Status')}</th>
                   <th className="px-4 py-2.5 text-start font-semibold">{t('ختم الجودة', 'QC Stamp')}</th>
+                  <th className="px-4 py-2.5 text-start font-semibold">{t('مراقب الجودة', 'Quality Controller')}</th>
                   <th className="px-4 py-2.5 text-start font-semibold">{t('طباعة', 'Print')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {reviewedCards.map((card) => (
+                {reviewedCards.map((card) => {
+                  const rawStamp = (card.qcStamp || '').trim();
+                  const cleanStamp =
+                    rawStamp === 'مستخدم 1 (أساسي)' ||
+                    rawStamp === 'مستخدم 1 (اساسي)' ||
+                    rawStamp === 'Primary User 1' ||
+                    rawStamp === 'User 1'
+                      ? ''
+                      : rawStamp;
+                  return (
                   <tr key={card.id} className="hover:bg-slate-50/70">
                     <td className="px-4 py-2.5 font-mono font-bold text-slate-900 whitespace-nowrap">
                       {card.barcode}
@@ -573,7 +609,10 @@ export function QualityView({
                       {qcStatusLabel(card.qcStatus)}
                     </td>
                     <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">
-                      {card.qcStamp || '—'}
+                      {cleanStamp || '—'}
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">
+                      {card.qcControllerName || '—'}
                     </td>
                     <td className="px-4 py-2.5 whitespace-nowrap">
                       <button
@@ -586,7 +625,8 @@ export function QualityView({
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

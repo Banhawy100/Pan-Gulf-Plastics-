@@ -81,6 +81,7 @@ export interface ProductCard {
   qcStatus: PalletQcStatus; // حالة البالتة
   qcStamp?: string; // ختم الجودة
   qcInspector?: string;
+  qcControllerName?: string; // اسم مراقب الجودة (لا يضاف لكارت المنتج)
   qcNotes?: string;
   qcRejectReason?: string;
   qcCheckedAt?: string;

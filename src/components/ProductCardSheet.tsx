@@ -168,7 +168,18 @@ export function ProductCardSheet({
           <CardField
             labelEn="Q.C. Stamp"
             labelAr="ختم الجودة"
-            value={card.qcStamp || (card.qcInspector ? `${card.qcInspector}` : '—')}
+            value={(() => {
+              const rawStamp = (card.qcStamp || '').trim();
+              if (
+                rawStamp === 'مستخدم 1 (أساسي)' ||
+                rawStamp === 'مستخدم 1 (اساسي)' ||
+                rawStamp === 'Primary User 1' ||
+                rawStamp === 'User 1'
+              ) {
+                return '';
+              }
+              return rawStamp;
+            })()}
           />
           <CardField
             labelEn="Operator"

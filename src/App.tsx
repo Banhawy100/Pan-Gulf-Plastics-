@@ -403,25 +403,32 @@ export default function App() {
     card: ProductCard,
     decision: 'APPROVED' | 'SORT' | 'SCRAP',
     stamp: string,
-    notes: string
+    notes: string,
+    controllerName = ''
   ) => {
     const now = new Date().toISOString();
+    const trimmedController = controllerName.trim();
     const updated: ProductCard = {
       ...card,
       qcStatus: decision,
-      qcStamp: stamp,
+      qcStamp: stamp.trim(),
       qcInspector: actorName('quality'),
+      qcControllerName: trimmedController || undefined,
       qcNotes: notes,
       qcCheckedAt: now,
       updatedAt: now,
     };
     await saveCard(updated);
+    const detailParts = [
+      trimmedController ? `مراقب الجودة: ${trimmedController}` : '',
+      notes || `بالتة ${card.palletNumber}`,
+    ].filter(Boolean);
     const log = await addAuditLog({
       department: 'quality',
       actor: actorName('quality'),
       action: `اعتماد قرار الجودة: ${decision}`,
       entityRef: card.barcode,
-      details: notes || `بالتة ${card.palletNumber}`,
+      details: detailParts.join(' — '),
     });
     setSnapshot((prev) => ({
       ...prev,
@@ -430,12 +437,18 @@ export default function App() {
     }));
   };
 
-  const handleRejectQc = async (card: ProductCard, reason: string) => {
+  const handleRejectQc = async (
+    card: ProductCard,
+    reason: string,
+    controllerName = ''
+  ) => {
     const now = new Date().toISOString();
+    const trimmedController = controllerName.trim();
     const updated: ProductCard = {
       ...card,
       qcStatus: 'REJECTED',
       qcInspector: actorName('quality'),
+      qcControllerName: trimmedController || undefined,
       qcRejectReason: reason,
       qcNotes: reason,
       qcCheckedAt: now,
@@ -447,7 +460,9 @@ export default function App() {
       actor: actorName('quality'),
       action: 'رفض كارت المنتج من الجودة',
       entityRef: card.barcode,
-      details: reason,
+      details: trimmedController
+        ? `مراقب الجودة: ${trimmedController} — ${reason}`
+        : reason,
     });
     setSnapshot((prev) => ({
       ...prev,
