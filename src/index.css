@@ -270,7 +270,7 @@ html.dark .sidebar-logo-wrap {
 @media print {
   @page {
     size: A4 landscape;
-    margin: 8mm;
+    margin: 6mm;
   }
 
   html,
@@ -278,29 +278,65 @@ html.dark .sidebar-logo-wrap {
     background: #ffffff !important;
     margin: 0 !important;
     padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
 
-  body * {
-    visibility: hidden;
+  body.has-print-card > *:not(.product-card-print-portal) {
+    display: none !important;
   }
 
-  #printable-product-card,
-  #printable-product-card * {
-    visibility: visible;
+  .product-card-print-portal {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+  }
+
+  .product-card-print-dialog {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  .product-card-print-toolbar {
+    display: none !important;
+  }
+
+  .product-card-print-body {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
   }
 
   #printable-product-card {
-    position: fixed;
-    inset: 0;
-    width: 100%;
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
-    padding: 12mm !important;
+    padding: 5mm 7mm !important;
     box-shadow: none !important;
-    border: none !important;
+    border: 1px solid #cbd5e1 !important;
     background: #ffffff !important;
-    z-index: 99999;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    page-break-after: avoid !important;
   }
 }
