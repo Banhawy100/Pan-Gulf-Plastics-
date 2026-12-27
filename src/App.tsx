@@ -44,6 +44,7 @@ import { generateId } from './lib/crypto';
 import { usePreferences } from './lib/i18n';
 import { DepartmentGate } from './components/DepartmentGate';
 import { ProductCardPrintModal } from './components/ProductCardSheet';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { ToastContainer } from './components/ToastContainer';
 import { DashboardView } from './components/views/DashboardView';
 import { PlanningView } from './components/views/PlanningView';
@@ -1180,6 +1181,8 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton />
+
             {/* Language Switch Button (AR <-> EN) */}
             <button
               type="button"
@@ -1261,6 +1264,7 @@ export default function App() {
 
       {/* Toast Notifications */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      <OfflineIndicator />
     </div>
   );
 }
